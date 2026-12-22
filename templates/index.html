@@ -84,6 +84,9 @@ select.mini{padding:3px 6px;border:1px solid var(--line);border-radius:6px;backg
 .sug.done{border-left-color:var(--line);color:var(--muted)}
 .dot{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#d92d20;color:#fff;font-size:11px;font-weight:700;text-align:center;padding:0 5px;margin-left:6px;vertical-align:top}
 .hint{font-size:13px;color:var(--muted);margin:0}
+.edlog{font-size:12.5px;color:var(--muted)}
+.edlog summary{cursor:pointer}
+.edlog div{padding-left:14px}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:8px;padding:28px;text-align:center;color:var(--muted)}
 
 .tw{overflow:auto;max-height:min(calc(100vh - 230px),720px);margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
@@ -220,6 +223,12 @@ function btn(text,cls,fn){var b=el("button","btn "+(cls||""),text);b.type="butto
 function catName(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i].name;return "其他"}
 function catIdx(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return i;return 99}
 function fill(t){return String(t||"").split("{年資}").join(String(new Date().getFullYear()-1988))}
+function fmtAt(t){
+  t=String(t||"");if(t.indexOf("T")<0)return t.slice(0,16);
+  var d=new Date(t);if(isNaN(d))return t;
+  function p(n){return (n<10?"0":"")+n}
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
 function setStatus(t,err){var s=$("status");s.textContent=t;s.className="status"+(err?" err":"")}
 function role(){var r=me?me.role:"viewer";if(preview&&RANK[preview]<RANK[r])r=preview;return r}
 function can(r){return RANK[role()]>=RANK[r]}
@@ -371,7 +380,15 @@ function renderItem(r){
     openText("我的備註","只有您自己看得到，管理員看不到也不能修改；最高管理員（系統帳號）可以查看全部備註。清空後儲存＝刪除。",mn?mn.text:"",function(t){
       return api("PUT","/api/entries/"+r.id+"/note",{text:t}).then(function(j){if(j.note)myNotes[r.id]=j.note;else delete myNotes[r.id];render()})})}));
   if(can("editor"))acts.appendChild(btn("編輯","small",function(){openForm(r)}));
-  m.appendChild(acts);it.appendChild(m);return it;
+  m.appendChild(acts);it.appendChild(m);
+  if(r.updatedAt){
+    var eds=(r.edits||[]).slice().reverse(),line="最後編修："+fmtAt(r.updatedAt)+(r.updatedBy?"　"+r.updatedBy:"");
+    if(eds.length){var dt=el("details","edlog"),sm=el("summary","",line+"　｜　編修記錄（"+eds.length+"）");dt.appendChild(sm);
+      if(r.createdAt)dt.appendChild(el("div","","建立："+fmtAt(r.createdAt)+(r.createdBy?"　"+r.createdBy:"")));
+      eds.forEach(function(x){dt.appendChild(el("div","",fmtAt(x.at)+"　"+(x.by||"")))});it.appendChild(dt)}
+    else it.appendChild(el("div","edlog",line));
+  }
+  return it;
 }
 function render(){
   renderNav();

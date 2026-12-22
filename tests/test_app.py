@@ -222,3 +222,15 @@ def test_super_admin_sees_all_notes():
     rows = s.get("/api/admin/notes").get_json()["notes"]
     assert len(rows) == 1 and rows[0]["eid"] == "B002" and rows[0]["text"] == "只給自己看" and rows[0]["title"]
     assert any(x["action"] == "查看全部備註" for x in s.get("/api/admin/logs").get_json()["logs"])
+
+
+def test_edit_dates_recorded(app):
+    c = login(app, "B001")
+    old = app.store.get("entries", "f01")
+    body = {"cat": old["cat"], "title": old["title"], "answer": old["answer"] + "\n補充", "tags": old["tags"]}
+    e = c.put("/api/entries/f01", json=body, headers=H).get_json()["entry"]
+    assert e["updatedBy"] == "編輯者" and len(e["edits"]) == 1 and e["edits"][0]["at"] == e["updatedAt"]
+    e = c.put("/api/entries/f01", json=body, headers=H).get_json()["entry"]
+    assert len(e["edits"]) == 2 and e["edits"][1]["by"] == "編輯者"
+    n = c.post("/api/entries", json={"cat": "faq", "title": "新條目"}, headers=H).get_json()["entry"]
+    assert n["createdAt"] and n["createdBy"] == "編輯者" and n["edits"] == []

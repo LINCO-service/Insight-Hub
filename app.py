@@ -20,7 +20,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 
 from store import make_store
 
-VERSION = "v1.1.1"
+VERSION = "v1.2"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -359,6 +359,7 @@ def create_app(test_config=None):
     def entry_new(u):
         e = clean_entry(request.get_json(silent=True) or {})
         e.update(updatedAt=now_iso(), updatedBy=u.get("name", ""))
+        e.update(createdAt=e["updatedAt"], createdBy=e["updatedBy"], edits=[])
         eid = "e" + secrets.token_hex(5)
         store.put("entries", eid, e)
         log("新增條目", eid, e["title"])
@@ -372,6 +373,7 @@ def create_app(test_config=None):
             abort(404, "找不到這筆條目，可能已被刪除")
         e = clean_entry(request.get_json(silent=True) or {}, old)
         e.update(updatedAt=now_iso(), updatedBy=u.get("name", ""))
+        e["edits"] = (old.get("edits") or [])[-49:] + [{"at": e["updatedAt"], "by": e["updatedBy"]}]   # 每次編修都留日期與編修人
         store.put("entries", eid, e)
         log("修改條目", eid, e["title"])
         return jsonify(entry=dict(e, id=eid))
