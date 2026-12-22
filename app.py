@@ -1,7 +1,7 @@
 """百鮮智庫（Insight-Hub）— 給業務助理與新進業務查詢的內部知識庫。
 
 Flask + Firestore + LINE Login。登入的人必須在人員名單裡，並以工號＋姓名綁定自己的 LINE。
-角色三級：管理員（admin）／編輯者（editor）／檢視者（viewer）。
+角色三級：管理員（admin）／編輯者（editor）／檢視者（viewer）；另有系統帳號＝最高管理員。
 """
 import hashlib
 import hmac
@@ -20,7 +20,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 
 from store import make_store
 
-VERSION = "v1.0"
+VERSION = "v1.1"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -324,7 +324,10 @@ def create_app(test_config=None):
     @app.get("/api/me")
     @need("viewer")
     def me(u):
-        return jsonify(user=user_out(u), version=VERSION, channel=app.config["RELEASE"], roles=ROLES)
+        out = dict(user=user_out(u), version=VERSION, channel=app.config["RELEASE"], roles=ROLES)
+        if u.get("role") == "admin":
+            out["openSugs"] = sum(1 for x in store.all("sugs") if x.get("status") != "done")
+        return jsonify(out)
 
     @app.get("/api/entries")
     @need("viewer")
@@ -382,6 +385,94 @@ def create_app(test_config=None):
         store.delete("entries", eid)
         log("刪除條目", eid, old.get("title", ""))
         return jsonify(ok=True)
+
+    # ------------------------------------------------------------ API：個人備註與建議（所有登入的人）
+    def note_key(uid, entry_id):
+        return "%s__%s" % (uid, entry_id)
+
+    def sug_out(x, titles=None):
+        o = {k: x.get(k, "") for k in ("id", "entry", "eid", "name", "text", "at", "status", "reply", "doneBy", "doneAt")}
+        o["status"] = o["status"] or "open"
+        if titles is not None:
+            o["title"] = titles.get(x.get("entry"), "（條目已刪除）")
+        return o
+
+    @app.get("/api/mine")
+    @need("viewer")
+    def mine(u):
+        """我的備註（只有自己看得到）與我提過的建議。"""
+        notes = {x["entry"]: {"text": x.get("text", ""), "at": x.get("at", "")}
+                 for x in store.all("notes") if x.get("eid") == u["id"]}
+        sugs = sorted((sug_out(x) for x in store.all("sugs") if x.get("eid") == u["id"]), key=lambda x: x["at"])
+        return jsonify(notes=notes, sugs=sugs)
+
+    @app.put("/api/entries/<eid>/note")
+    @need("viewer")
+    def note_save(u, eid):
+        if not store.get("entries", eid):
+            abort(404, "找不到這筆條目，可能已被刪除")
+        text = str((request.get_json(silent=True) or {}).get("text") or "").strip()[:5000]
+        key = note_key(u["id"], eid)
+        if not text:
+            store.delete("notes", key)
+            log("刪除個人備註", eid)                      # 操作記錄只記動作，不記備註內容
+            return jsonify(note=None)
+        row = {"eid": u["id"], "name": u.get("name", ""), "entry": eid, "text": text, "at": now_iso()}
+        store.put("notes", key, row)
+        log("寫個人備註", eid)
+        return jsonify(note={"text": text, "at": row["at"]})
+
+    @app.post("/api/entries/<eid>/suggest")
+    @need("viewer")
+    def suggest(u, eid):
+        e = store.get("entries", eid)
+        if not e:
+            abort(404, "找不到這筆條目，可能已被刪除")
+        text = str((request.get_json(silent=True) or {}).get("text") or "").strip()[:5000]
+        if not text:
+            abort(400, "請填寫建議或說明")
+        sid = "g" + secrets.token_hex(6)
+        row = {"entry": eid, "eid": u["id"], "name": u.get("name", ""), "text": text, "at": now_iso(), "status": "open"}
+        store.put("sugs", sid, row)
+        log("提出建議", eid, e.get("title", ""))
+        return jsonify(sug=sug_out(dict(row, id=sid)))
+
+    @app.get("/api/admin/sugs")
+    @need("admin")
+    def sugs_all(u):
+        titles = {e["id"]: e.get("title", "") for e in store.all("entries")}
+        rows = sorted((sug_out(x, titles) for x in store.all("sugs")), key=lambda x: x["at"], reverse=True)
+        return jsonify(sugs=rows)
+
+    @app.post("/api/admin/sugs/<sid>")
+    @need("admin")
+    def sug_set(u, sid):
+        x = store.get("sugs", sid)
+        if not x:
+            abort(404, "找不到這筆建議")
+        body = request.get_json(silent=True) or {}
+        if body.get("status") not in ("open", "done"):
+            abort(400, "狀態不正確")
+        x["status"] = body["status"]
+        x["reply"] = str(body.get("reply") or "").strip()[:2000]
+        x["doneBy"], x["doneAt"] = (u.get("name", ""), now_iso()) if x["status"] == "done" else ("", "")
+        store.put("sugs", sid, x)
+        log("建議標為已處理" if x["status"] == "done" else "建議改回待處理", x.get("entry", ""), x.get("name", ""))
+        titles = {e["id"]: e.get("title", "") for e in store.all("entries")}
+        return jsonify(sug=sug_out(store.get("sugs", sid), titles))
+
+    @app.get("/api/admin/notes")
+    @need("admin")
+    def notes_all(u):
+        """全部同仁的個人備註：只有系統帳號（最高管理員）可以看，一般管理員不行。"""
+        if not u.get("sys"):
+            abort(403, "只有最高管理員可以查看全部備註")
+        titles = {e["id"]: e.get("title", "") for e in store.all("entries")}
+        rows = [{"eid": x.get("eid", ""), "name": x.get("name", ""), "entry": x.get("entry", ""),
+                 "title": titles.get(x.get("entry"), "（條目已刪除）"), "text": x.get("text", ""), "at": x.get("at", "")}
+                for x in store.all("notes")]
+        log("查看全部備註", "", "%d 筆" % len(rows))
+        return jsonify(notes=sorted(rows, key=lambda x: x["at"], reverse=True))
 
     @app.get("/files/<name>")
     def files(name):

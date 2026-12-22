@@ -179,3 +179,46 @@ def test_system_account():
 def test_system_account_off_without_password(app):
     assert app.test_client().post("/sys-login", data={"user": "Admin", "password": ""}).status_code == 404
     assert "系統帳號登入" not in app.test_client().get("/login").get_data(as_text=True)
+
+
+def test_notes_and_suggestions(app):
+    v, e2, adm = login(app, "B002"), login(app, "B001"), login(app, "A021")
+    # 個人備註：自己寫、自己看；別人與管理員都看不到
+    assert v.put("/api/entries/f01/note", json={"text": "我的小抄"}, headers=H).status_code == 200
+    assert v.get("/api/mine").get_json()["notes"]["f01"]["text"] == "我的小抄"
+    assert e2.get("/api/mine").get_json()["notes"] == {}
+    assert adm.get("/api/mine").get_json()["notes"] == {}
+    assert adm.get("/api/admin/notes").status_code == 403          # 一般管理員不能看全部備註
+    assert v.get("/api/admin/notes").status_code == 403
+    assert v.put("/api/entries/nope/note", json={"text": "x"}, headers=H).status_code == 404
+    # 操作記錄不可出現備註內容
+    assert "我的小抄" not in str(adm.get("/api/admin/logs").get_json())
+    # 建議：任何人可提；管理員看得到並可標為已處理；提出人看得到處理結果
+    assert v.post("/api/entries/f01/suggest", json={"text": ""}, headers=H).status_code == 400
+    sid = v.post("/api/entries/f01/suggest", json={"text": "交期建議補充"}, headers=H).get_json()["sug"]["id"]
+    assert e2.get("/api/admin/sugs").status_code == 403
+    assert e2.get("/api/mine").get_json()["sugs"] == []
+    assert adm.get("/api/me").get_json()["openSugs"] == 1
+    rows = adm.get("/api/admin/sugs").get_json()["sugs"]
+    assert rows[0]["text"] == "交期建議補充" and rows[0]["title"] and rows[0]["status"] == "open"
+    assert v.post("/api/admin/sugs/" + sid, json={"status": "done"}, headers=H).status_code == 403
+    assert adm.post("/api/admin/sugs/" + sid, json={"status": "done", "reply": "已補"}, headers=H).status_code == 200
+    mine = v.get("/api/mine").get_json()["sugs"][0]
+    assert mine["status"] == "done" and mine["reply"] == "已補"
+    assert adm.get("/api/me").get_json()["openSugs"] == 0
+    # 清空＝刪除備註
+    assert v.put("/api/entries/f01/note", json={"text": ""}, headers=H).get_json()["note"] is None
+    assert v.get("/api/mine").get_json()["notes"] == {}
+
+
+def test_super_admin_sees_all_notes():
+    a = create_app({"DATA_BACKEND": "memory", "LINE_CHANNEL_ID": "", "LINE_CHANNEL_SECRET": "", "TESTING": True,
+                    "SYS_PASSWORD": "test-only-value"})
+    a.store.put("users", "B002", {"name": "檢視者", "dept": "業務部", "role": "viewer", "status": "active"})
+    v = login(a, "B002")
+    v.put("/api/entries/f01/note", json={"text": "只給自己看"}, headers=H)
+    s = a.test_client()
+    assert s.post("/sys-login", data={"user": "Admin", "password": "test-only-value"}).status_code == 302
+    rows = s.get("/api/admin/notes").get_json()["notes"]
+    assert len(rows) == 1 and rows[0]["eid"] == "B002" and rows[0]["text"] == "只給自己看" and rows[0]["title"]
+    assert any(x["action"] == "查看全部備註" for x in s.get("/api/admin/logs").get_json()["logs"])

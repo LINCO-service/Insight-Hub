@@ -65,7 +65,8 @@ select.mini{padding:3px 6px;border:1px solid var(--line);border-radius:6px;backg
 .head{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
 .pill{flex:none;font-size:12px;border-radius:999px;padding:1px 10px;background:var(--pending-soft);color:var(--pending);border:1px solid var(--pending)}
 .lab{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:2px}
-.ans{white-space:pre-wrap;max-width:74ch}
+.ans{white-space:pre-wrap}
+.ans>div:not(.tw){max-width:74ch}
 .ans .sec{font-weight:700;font-size:15.5px;margin:12px 0 4px;padding-left:8px;border-left:4px solid var(--accent)}
 .ans .fl{display:flex;gap:8px;align-items:baseline;margin:4px 0}
 .chip{flex:none;min-width:5.6em;text-align:center;font-size:12.5px;font-weight:700;border-radius:4px;padding:0 8px;--cl:90%;--ct:24%;background:hsl(var(--h) 60% var(--cl));color:hsl(var(--h) 65% var(--ct))}
@@ -77,7 +78,12 @@ select.mini{padding:3px 6px;border:1px solid var(--line);border-radius:6px;backg
 .filebox{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--muted)}
 .tag{background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 8px}
-.acts{margin-left:auto;display:flex;gap:6px}
+.acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mine{border:1px dashed var(--accent);border-radius:6px;padding:8px 12px;font-size:14px;white-space:pre-wrap}
+.sug{border-left:3px solid var(--pending);padding:2px 10px;font-size:14px;white-space:pre-wrap;margin-top:4px}
+.sug.done{border-left-color:var(--line);color:var(--muted)}
+.dot{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#d92d20;color:#fff;font-size:11px;font-weight:700;text-align:center;padding:0 5px;margin-left:6px;vertical-align:top}
+.hint{font-size:13px;color:var(--muted);margin:0}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:8px;padding:28px;text-align:center;color:var(--muted)}
 
 .tw{overflow:auto;max-height:min(calc(100vh - 230px),720px);margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
@@ -165,6 +171,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
+<dialog id="ndlg" aria-labelledby="nTitle">
+  <form class="form" id="nform">
+    <h3 id="nTitle"></h3>
+    <p class="hint" id="nHint"></p>
+    <textarea id="nText" maxlength="5000" aria-labelledby="nTitle"></textarea>
+    <p class="ferr" id="nErr" role="alert"></p>
+    <div class="foot"><span class="sp"></span>
+      <button class="btn" type="button" id="nCancel">取消</button>
+      <button class="btn primary" type="submit" id="nSave">儲存</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="udlg" aria-labelledby="uTitle">
   <form class="form" id="uform">
     <h3 id="uTitle">新增人員</h3>
@@ -190,7 +209,8 @@ var CATS=[{id:"company",name:"公司背景"},{id:"service",name:"服務項目"},
 var OWNERS=["業務","業務助理","研發技術部","品質部","廠務部","行銷設計","管理部","主管"];
 var ROLES={admin:"管理員",editor:"編輯者",viewer:"檢視者"},RANK={viewer:1,editor:2,admin:3};
 var rows=[],loaded=false,editId=null,delArmed=false,me=null,view="kb",atab="users",preview="";
-var state={q:"",cat:"all",pending:false},users=[],logs=[],tstate={};
+var state={q:"",cat:"all",pending:false,mine:false},users=[],logs=[],tstate={};
+var myNotes={},mySugs=[],sugs=[],allNotes=[],openSugs=0,sugAll=false,nSaveFn=null;
 function $(i){return document.getElementById(i)}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function btn(text,cls,fn){var b=el("button","btn "+(cls||""),text);b.type="button";b.addEventListener("click",fn);return b}
@@ -274,7 +294,8 @@ function renderAns(t){
 /* ---------------- 智庫 ---------------- */
 function matches(r){
   if(state.cat!=="all"&&r.cat!==state.cat)return false;
-  if(state.pending&&r.confirmed)return false;
+  if(state.pending&&can("admin")&&r.confirmed)return false;
+  if(state.mine&&!myNotes[r.id])return false;
   var q=state.q.trim().toLowerCase();
   if(!q)return true;
   var hay=fill([r.title,r.answer,r.note,r.owner,(r.tags||[]).join(" ")].join(" ")).toLowerCase();
@@ -287,15 +308,17 @@ function renderNav(){
   function add(id,name,n,cls){
     var b=el("button",cls||"");b.type="button";
     b.appendChild(el("span","",name));b.appendChild(el("span","n","（"+n+"）"));
-    var on=cls==="pend"?state.pending:(state.cat===id);
+    var on=cls==="pend"?state.pending:cls==="my"?state.mine:(state.cat===id);
     b.setAttribute("aria-pressed",on?"true":"false");
-    b.addEventListener("click",function(){if(cls==="pend")state.pending=!state.pending;else state.cat=id;render()});
+    b.addEventListener("click",function(){if(cls==="pend")state.pending=!state.pending;else if(cls==="my")state.mine=!state.mine;else state.cat=id;render()});
     nav.appendChild(b);
   }
   add("all","全部",rows.length);
   CATS.forEach(function(c){add(c.id,c.name,rows.filter(function(r){return r.cat===c.id}).length)});
   nav.appendChild(el("hr"));
-  add("pend","只看待確認",rows.filter(function(r){return !r.confirmed}).length,"pend");
+  add("my","只看我有備註的",rows.filter(function(r){return myNotes[r.id]}).length,"my");
+  /* 「只看待確認」只給管理員；待確認的條目本身仍在各分類裡，所有人都看得到 */
+  if(can("admin"))add("pend","只看待確認",rows.filter(function(r){return !r.confirmed}).length,"pend");
 }
 function renderItem(r){
   var it=el("article","item"+(r.confirmed?"":" pending"));
@@ -309,6 +332,13 @@ function renderItem(r){
     var fb=el("div","filebox"),fn=r.fileName||r.file,a=el("a","btn","下載附件："+fn);
     a.href="/files/"+r.file+"?name="+encodeURIComponent(fn);fb.appendChild(a);it.appendChild(fb);
   }
+  var mn=myNotes[r.id];
+  if(mn){var mb=el("div");mb.appendChild(el("div","lab","我的備註"));var md=el("div","mine");linkify(md,mn.text);mb.appendChild(md);it.appendChild(mb)}
+  var ms=mySugs.filter(function(x){return x.entry===r.id});
+  if(ms.length){var sb=el("div");sb.appendChild(el("div","lab","我提的建議"));
+    ms.forEach(function(x){var d=el("div","sug"+(x.status==="done"?" done":""));
+      d.textContent=x.text+"\n— "+x.at+"　"+(x.status==="done"?"已處理"+(x.reply?"："+x.reply:""):"待管理員處理");sb.appendChild(d)});
+    it.appendChild(sb)}
   var m=el("div","meta");
   if(r.owner)m.appendChild(el("span","","可以問："+r.owner));
   (r.tags||[]).forEach(function(t){m.appendChild(el("span","tag",t))});
@@ -320,6 +350,13 @@ function renderItem(r){
     });
     acts.appendChild(cp);
   }
+  acts.appendChild(btn("提供建議","small",function(){
+    openText("提供建議或說明","針對「"+fill(r.title)+"」：內容哪裡要修正、補充，或實務上的做法。送出後管理員會看到並據此編修條目。","",function(t){
+      if(!t)return Promise.reject(new Error("請填寫建議或說明。"));
+      return api("POST","/api/entries/"+r.id+"/suggest",{text:t}).then(function(j){mySugs.push(j.sug);if(me.role==="admin")openSugs++;render();renderWho()})})}));
+  acts.appendChild(btn(mn?"改我的備註":"寫我的備註","small",function(){
+    openText("我的備註","只有您自己看得到，管理員看不到也不能修改；最高管理員（系統帳號）可以查看全部備註。清空後儲存＝刪除。",mn?mn.text:"",function(t){
+      return api("PUT","/api/entries/"+r.id+"/note",{text:t}).then(function(j){if(j.note)myNotes[r.id]=j.note;else delete myNotes[r.id];render()})})}));
   if(can("editor"))acts.appendChild(btn("編輯","small",function(){openForm(r)}));
   m.appendChild(acts);it.appendChild(m);return it;
 }
@@ -340,7 +377,7 @@ function render(){
 }
 function sortRows(){rows.sort(function(a,b){return catIdx(a.cat)-catIdx(b.cat)||(a.order||0)-(b.order||0)})}
 function loadEntries(){
-  return api("GET","/api/entries").then(function(j){rows=j.entries;sortRows();loaded=true;render()})
+  return Promise.all([api("GET","/api/entries"),api("GET","/api/mine")]).then(function(a){rows=a[0].entries;myNotes=a[1].notes;mySugs=a[1].sugs;sortRows();loaded=true;render()})
     .catch(function(e){setStatus(e.message,true)});
 }
 function readForm(){
@@ -375,6 +412,15 @@ $("delBtn").addEventListener("click",function(){
   api("DELETE","/api/entries/"+editId).then(function(){rows=rows.filter(function(r){return r.id!==editId});$("dlg").close();render()})
     .catch(function(e){$("fErr").textContent=e.message});
 });
+function openText(title,hint,val,fn){
+  $("nTitle").textContent=title;$("nHint").textContent=hint;$("nText").value=val||"";$("nErr").textContent="";nSaveFn=fn;$("ndlg").showModal();$("nText").focus();
+}
+$("nform").addEventListener("submit",function(ev){
+  ev.preventDefault();if(!nSaveFn)return;
+  var p;try{p=nSaveFn($("nText").value.trim())}catch(e){p=Promise.reject(e)}
+  p.then(function(){$("ndlg").close()}).catch(function(e){$("nErr").textContent=e.message});
+});
+$("nCancel").addEventListener("click",function(){$("ndlg").close()});
 $("cancelBtn").addEventListener("click",function(){$("dlg").close()});
 $("addBtn").addEventListener("click",function(){openForm(null)});
 $("q").addEventListener("input",function(){state.q=$("q").value;render()});
@@ -414,13 +460,18 @@ function dataTable(key,host,cols,data){
 function aStatus(t,err){var s=$("aStatus");s.textContent=t||"";s.className="status"+(err?" err":"")}
 function renderAdmin(){
   var tabs=$("adminTabs");tabs.textContent="";
-  [["users","人員名單"],["import","匯入名單"],["perms","權限說明"],["logs","操作記錄"]].forEach(function(t){
-    var b=btn(t[1],"",function(){atab=t[0];aStatus("");renderAdmin();if(t[0]==="logs")loadLogs()});
+  var T=[["users","人員名單"],["import","匯入名單"],["perms","權限說明"],["sugs","同仁建議"],["logs","操作記錄"]];
+  if(me.sys)T.push(["notes","全部備註"]);
+  T.forEach(function(t){
+    var b=btn(t[1],"",function(){atab=t[0];aStatus("");renderAdmin();if(t[0]==="logs")loadLogs();if(t[0]==="sugs")loadSugs();if(t[0]==="notes")loadNotes()});
+    if(t[0]==="sugs"&&openSugs>0)b.appendChild(el("span","dot",String(openSugs)));
     b.setAttribute("aria-pressed",atab===t[0]?"true":"false");tabs.appendChild(b)});
   var body=$("adminBody");body.textContent="";
   if(atab==="users")drawUsers(body);
   else if(atab==="import")drawImport(body);
   else if(atab==="perms")drawPerms(body);
+  else if(atab==="sugs")drawSugs(body);
+  else if(atab==="notes")drawNotes(body);
   else drawLogs(body);
 }
 function saveUser(u,patch){
@@ -507,10 +558,13 @@ function drawImport(body){
 function drawPerms(body){
   var p=el("div","panel");p.appendChild(el("h2","","三種角色能做什麼"));
   var tb=el("table","tbl");
-  [["角色","查詢、複製回覆、下載附件","新增、修改條目","刪除條目","人員管理、操作記錄"],
-   ["檢視者","可以","不行","不行","不行"],["編輯者","可以","可以","不行","不行"],["管理員","可以","可以","可以","可以"]].forEach(function(r,i){
+  [["角色","查詢、複製、下載附件","提供建議、寫自己的備註","新增、修改條目","刪除條目、只看待確認","人員管理、同仁建議、操作記錄","查看全部備註"],
+   ["檢視者","可以","可以","不行","不行","不行","不行"],["編輯者","可以","可以","可以","不行","不行","不行"],
+   ["管理員","可以","可以","可以","可以","可以","不行"],["最高管理員（系統帳號）","可以","可以","可以","可以","可以","可以"]].forEach(function(r,i){
     var tr=el("tr");r.forEach(function(c){tr.appendChild(el(i?"td":"th",null,c))});tb.appendChild(tr)});
   var tw=el("div","tw");tw.appendChild(tb);p.appendChild(tw);
+  p.appendChild(el("p","","待確認的條目所有人都看得到（卡片上有「待確認」標記），只有「只看待確認」這個篩選是管理員專用。"));
+  p.appendChild(el("p","","個人備註只有本人看得到，管理員看不到也不能修改；只有用系統帳號登入的最高管理員能在「全部備註」查看，每次查看都會留操作記錄。"));
   p.appendChild(el("p","","能登入的人：在人員名單裡、狀態是啟用，並用 LINE 以工號與姓名完成綁定。把狀態改成停用，那個人下一次操作就會被登出。"));
   p.appendChild(el("p","","同事換手機或換 LINE 帳號時，在人員名單按「解除綁定」，請他重新登入綁定即可。"));
   body.appendChild(p);
@@ -522,24 +576,63 @@ function drawLogs(body){
     {label:"姓名",text:function(r){return r.name}},{label:"動作",text:function(r){return r.action}},
     {label:"對象",text:function(r){return r.target}},{label:"內容",text:function(r){return r.detail}}],logs);
 }
+function drawSugs(body){
+  var bar=el("div","tabs");
+  var open=sugs.filter(function(x){return x.status!=="done"});
+  [[false,"待處理（"+open.length+"）"],[true,"全部（"+sugs.length+"）"]].forEach(function(p){
+    var b=btn(p[1],"small",function(){sugAll=p[0];renderAdmin()});b.setAttribute("aria-pressed",sugAll===p[0]?"true":"false");bar.appendChild(b)});
+  body.appendChild(bar);
+  var host=el("div");body.appendChild(host);
+  function setSug(x,status,reply){
+    return api("POST","/api/admin/sugs/"+x.id,{status:status,reply:reply||""}).then(function(j){
+      for(var i=0;i<sugs.length;i++)if(sugs[i].id===x.id)sugs[i]=j.sug;
+      openSugs=sugs.filter(function(y){return y.status!=="done"}).length;aStatus("已更新");renderAdmin();renderWho()})}
+  dataTable("sugs",host,[
+    {label:"時間",text:function(x){return x.at}},
+    {label:"條目",text:function(x){return fill(x.title)}},
+    {label:"提出人",text:function(x){return x.name+"（"+x.eid+"）"}},
+    {label:"建議／說明",text:function(x){return x.text},node:function(x){var d=el("div","",x.text);d.style.whiteSpace="pre-wrap";d.style.minWidth="18em";return d}},
+    {label:"狀態",text:function(x){return x.status==="done"?"已處理":"待處理"}},
+    {label:"處理",text:function(x){return x.status==="done"?(x.doneBy+" "+x.doneAt+(x.reply?"\n"+x.reply:"")):""}},
+    {label:"操作",nosort:true,text:function(){return ""},node:function(x){
+      var d=el("div");d.style.display="flex";d.style.gap="6px";d.style.flexWrap="wrap";
+      var e=null;for(var i=0;i<rows.length;i++)if(rows[i].id===x.entry)e=rows[i];
+      if(e)d.appendChild(btn("編修條目","small",function(){openForm(e)}));
+      if(x.status!=="done")d.appendChild(btn("標為已處理","small",function(){
+        openText("標為已處理","可以留一句話給提出人（例如：已補進條目／維持原內容的原因），不填也可以。","",function(t){return setSug(x,"done",t)})}));
+      else d.appendChild(btn("改回待處理","small",function(){setSug(x,"open","").catch(function(e){aStatus(e.message,true)})}));
+      return d}}
+  ],sugAll?sugs:open);
+}
+function drawNotes(body){
+  var p=el("p","hint","同仁寫在各條目的個人備註。只有最高管理員（系統帳號）看得到這一頁，每次開啟都會留操作記錄。");p.style.marginBottom="8px";body.appendChild(p);
+  var host=el("div");body.appendChild(host);
+  dataTable("notes",host,[
+    {label:"時間",text:function(x){return x.at}},{label:"工號",text:function(x){return x.eid}},{label:"姓名",text:function(x){return x.name}},
+    {label:"條目",text:function(x){return fill(x.title)}},
+    {label:"備註",text:function(x){return x.text},node:function(x){var d=el("div","",x.text);d.style.whiteSpace="pre-wrap";d.style.minWidth="18em";return d}}],allNotes);
+}
+function loadSugs(){return api("GET","/api/admin/sugs").then(function(j){sugs=j.sugs;openSugs=sugs.filter(function(y){return y.status!=="done"}).length;renderWho();if(view==="admin"&&atab==="sugs")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
+function loadNotes(){return api("GET","/api/admin/notes").then(function(j){allNotes=j.notes;if(view==="admin"&&atab==="notes")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
 function loadUsers(){return api("GET","/api/admin/users").then(function(j){users=j.users;if(view==="admin"&&atab==="users")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
 function loadLogs(){return api("GET","/api/admin/logs").then(function(j){logs=j.logs;if(view==="admin"&&atab==="logs")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
 
 /* ---------------- 畫面切換與啟動 ---------------- */
 function show(v){
   view=v;$("vKb").hidden=v!=="kb";$("vAdmin").hidden=v!=="admin";
-  if(v==="admin"){renderAdmin();loadUsers()}else render();
+  if(v==="admin"){renderAdmin();loadUsers();loadSugs()}else render();
   renderWho();
 }
 function renderWho(){
   var w=$("who");w.textContent="";if(!me)return;
-  w.appendChild(el("span","",me.name+"（"+ROLES[me.role]+"）"));
+  w.appendChild(el("span","",me.name+"（"+(me.sys?"最高管理員":ROLES[me.role])+"）"));
   if(me.role==="admin"){
     var s=el("select","mini");s.setAttribute("aria-label","預覽其他角色看到的畫面");
     [["","以管理員檢視"],["editor","預覽：編輯者"],["viewer","預覽：檢視者"]].forEach(function(p){var o=el("option","",p[1]);o.value=p[0];if(p[0]===preview)o.selected=true;s.appendChild(o)});
     s.addEventListener("change",function(){preview=s.value;if(preview&&view==="admin")show("kb");else{render();renderWho()}});
     w.appendChild(s);
-    if(!preview){var b=btn(view==="admin"?"回到智庫":"人員管理","small",function(){show(view==="admin"?"kb":"admin")});w.appendChild(b)}
+    if(!preview){var b=btn(view==="admin"?"回到智庫":"管理","small",function(){show(view==="admin"?"kb":"admin")});
+      if(view!=="admin"&&openSugs>0)b.appendChild(el("span","dot",String(openSugs)));w.appendChild(b)}
   }
   var out=el("a","btn small","登出");out.href="/logout";w.appendChild(out);
 }
@@ -549,7 +642,7 @@ $("brand").addEventListener("click",function(){show("kb")});
   OWNERS.forEach(function(n){var o=el("option","",n);o.value=n;$("fOwner").appendChild(o)});
   for(var k in ROLES){var o=el("option","",ROLES[k]);o.value=k;$("uRole").appendChild(o)}
   api("GET","/api/me").then(function(j){
-    me=j.user;
+    me=j.user;openSugs=j.openSugs||0;
     var v=$("ver");v.textContent=(j.channel==="prod"?"":"測試版 ")+j.version;if(j.channel==="prod")v.className="ver prod";
     renderWho();return loadEntries();
   }).catch(function(e){setStatus(e.message,true)});
