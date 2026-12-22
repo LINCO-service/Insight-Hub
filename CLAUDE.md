@@ -30,7 +30,7 @@
 - 部署步驟只寫在 `DEPLOY.md`，不要在對話裡重貼
 - 條目裡她親口定的規則（打樣費、MOQ、付款條件、簽核流程、可公開客戶等）不可自行改寫；我自己補的句子要告訴她
 - 客戶名單只有她確認過的才能寫進條目；其他客戶不留文字
-- Claude 的工作環境連不到 Cloud Run 也看不到 Actions：部署結果要請她回報，不可自行宣稱部署成功
+- Claude 連不到 Cloud Run 網址，但可用 `gh run list -R LINCO-service/Insight-Hub` 看 Actions 結果；上線用 `gh api repos/LINCO-service/Insight-Hub/actions/workflows/deploy.yml/dispatches -X POST -f ref=main -f 'inputs[target]=prod'`（她說「上線」才可執行）。Actions 成功不等於畫面正常，實際登入要請她確認
 
 ## 改版流程
 1. 改完更新 `app.py` 的 `VERSION` 與下方版本紀錄
@@ -43,3 +43,4 @@
 - v1.1（2026-12-22）「只看待確認」只給管理員；每個條目可提供建議（管理員在同仁建議頁處理）與寫個人備註（只有本人與最高管理員看得到）；條目裡的表格改為用滿寬度；常規庫存品改依 20260310 產品價格表
 - v1.1.1（2026-12-22）條目表格欄寬：規格、牌價加寬不換行，備註縮小（依表頭文字判斷，`colWidths()`）
 - v1.2（2026-12-22）每個條目顯示最後編修日期與編修人，並保留每次編修的日期記錄（條目的 `edits`，最多 50 筆；`createdAt`／`createdBy`）
+- 2026-12-22 Angie 說「上線」：v1.2 成為第一個正式版
