@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="580" viewBox="0 30 1240 580" role="img" aria-label="打樣流程：業務建立需求，研發主管指派，研發打樣、選研發分類、填樣品編號、寄出；開發配方寄出後進入客戶回饋，其他分類直接常規出貨；客戶回覆需調整時退回研發重新打樣" xmlns:c2pa="http://c2pa.org/manifest"><style>
+text{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.lane-a{fill:#EFF2EE}.lane-b{fill:#F8F9F6}.lane-t{fill:#66706A;font-size:13px;font-weight:700;letter-spacing:.12em}
+.node{fill:#fff;stroke:#1E2420;stroke-width:1.2}.node.key{fill:#E1EDE5;stroke:#1F4634;stroke-width:1.6}
+.node.opt{fill:#F8EBCF;stroke:#8F5A00;stroke-width:1.2}.node.end{fill:#fff;stroke:#66706A}
+.t1{fill:#1E2420;font-size:13px;font-weight:700}.t2{fill:#66706A;font-size:11px}.tl{fill:#1E2420;font-size:11.5px}
+.ed{stroke:#1E2420;stroke-width:1.3;fill:none}.ed.opt{stroke:#8F5A00;stroke-dasharray:5 3;stroke-width:1.5}
+.ed.loop{stroke:#A8352A;stroke-width:1.6}.arr{fill:#1E2420}.arr-w{fill:#8F5A00}.arr-b{fill:#A8352A}
+.lb{fill:#66706A;font-size:11px}.lb.w{fill:#8F5A00;font-weight:700}.lb.b{fill:#A8352A;font-weight:700}
+</style><rect x="0" y="30" width="1240" height="580" fill="#fff"/>
+      <defs>
+        <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arr"/></marker>
+        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arr-w"/></marker>
+        <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arr-b"/></marker>
+        <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arr-a"/></marker>
+      </defs>
+      <!-- lanes -->
+      <rect x="0" y="40" width="1240" height="140" class="lane-a"/>
+      <rect x="0" y="180" width="1240" height="120" class="lane-b"/>
+      <rect x="0" y="300" width="1240" height="190" class="lane-a"/>
+      <rect x="0" y="490" width="1240" height="110" class="lane-b"/>
+      <text x="22" y="110" class="lane-t" text-anchor="middle" transform="rotate(-90 22 110)">業務</text>
+      <text x="22" y="240" class="lane-t" text-anchor="middle" transform="rotate(-90 22 240)">研發主管</text>
+      <text x="22" y="395" class="lane-t" text-anchor="middle" transform="rotate(-90 22 395)">研發</text>
+      <text x="22" y="545" class="lane-t" text-anchor="middle" transform="rotate(-90 22 545)">客戶</text>
+
+      <!-- 業務 lane -->
+      <rect x="64" y="76" width="150" height="64" rx="6" class="node key"/>
+      <text x="139" y="98" text-anchor="middle" class="t1">業務建立需求</text>
+      <text x="139" y="115" text-anchor="middle" class="t2">填產品類別細項、傳照片</text>
+      <text x="139" y="130" text-anchor="middle" class="t2">狀態：待分配</text>
+      <rect x="610" y="80" width="150" height="56" rx="6" class="node opt"/>
+      <text x="685" y="103" text-anchor="middle" class="t1">審核展延申請</text>
+      <text x="685" y="121" text-anchor="middle" class="t2">責任業務或建立人</text>
+      <rect x="970" y="80" width="150" height="56" rx="6" class="node"/>
+      <text x="1045" y="103" text-anchor="middle" class="t1">進入客戶回饋</text>
+      <text x="1045" y="121" text-anchor="middle" class="t2">狀態：已寄出</text>
+
+      <!-- 研發主管 lane -->
+      <rect x="240" y="210" width="160" height="56" rx="6" class="node key"/>
+      <text x="320" y="233" text-anchor="middle" class="t1">指派經手研發</text>
+      <text x="320" y="251" text-anchor="middle" class="t2">可設代理人；狀態：打樣中</text>
+
+      <!-- 研發 lane: 展延 + main row -->
+      <rect x="610" y="312" width="150" height="56" rx="6" class="node opt"/>
+      <text x="685" y="335" text-anchor="middle" class="t1">申請展延</text>
+      <text x="685" y="353" text-anchor="middle" class="t2">填展延時數與原因</text>
+
+      <rect x="430" y="420" width="150" height="56" rx="6" class="node key"/>
+      <text x="505" y="443" text-anchor="middle" class="t1">打樣製作</text>
+      <text x="505" y="461" text-anchor="middle" class="t2">寫研發備註</text>
+      <rect x="610" y="420" width="150" height="56" rx="6" class="node key"/>
+      <text x="685" y="443" text-anchor="middle" class="t1">選研發分類</text>
+      <text x="685" y="461" text-anchor="middle" class="t2">寄出前必選</text>
+      <rect x="790" y="420" width="150" height="56" rx="6" class="node key"/>
+      <text x="865" y="443" text-anchor="middle" class="t1">填樣品編號日期</text>
+      <text x="865" y="461" text-anchor="middle" class="t2">自動產生編號；狀態：已備妥</text>
+      <rect x="970" y="420" width="150" height="56" rx="6" class="node key"/>
+      <text x="1045" y="443" text-anchor="middle" class="t1">寄件作業</text>
+      <text x="1045" y="461" text-anchor="middle" class="t2">只能寄「已備妥」的樣品</text>
+      <polygon points="1045,307 1115,345 1045,383 975,345" class="node key"/>
+      <text x="1045" y="342" text-anchor="middle" class="t1">開發配方？</text>
+      <text x="1045" y="358" text-anchor="middle" class="t2">看研發分類</text>
+      <rect x="790" y="322" width="150" height="46" rx="6" class="node end"/>
+      <text x="865" y="342" text-anchor="middle" class="t1">常規出貨</text>
+      <text x="865" y="358" text-anchor="middle" class="t2">寄出即結案，不等回饋</text>
+
+      <!-- 客戶 lane -->
+      <rect x="970" y="520" width="150" height="56" rx="6" class="node"/>
+      <text x="1045" y="543" text-anchor="middle" class="t1">客戶回覆</text>
+      <text x="1045" y="561" text-anchor="middle" class="t2">同客戶樣品一次填完</text>
+      <rect x="540" y="498" width="400" height="96" rx="6" class="node key"/>
+      <text x="556" y="518" class="t1">客戶回饋結果</text>
+      <text x="556" y="538" class="tl">配方定案 → 進定案配方</text>
+      <text x="556" y="555" class="tl">需調整 → 退回研發，重新打樣</text>
+      <text x="556" y="572" class="tl">暫無需求 → 暫停追蹤</text>
+      <text x="556" y="589" class="tl">常規品、原料 → 常規出貨</text>
+
+      <!-- edges -->
+      <path d="M139,140 V238 H240" class="ed" marker-end="url(#a1)"/>
+      <path d="M320,266 V448 H430" class="ed" marker-end="url(#a1)"/>
+      <path d="M580,448 H610" class="ed" marker-end="url(#a1)"/>
+      <path d="M760,448 H790" class="ed" marker-end="url(#a1)"/>
+      <path d="M940,448 H970" class="ed" marker-end="url(#a1)"/>
+      <path d="M1045,420 V383" class="ed" marker-end="url(#a1)"/>
+      <text x="1053" y="407" class="lb">寄出日期、追蹤編號</text>
+      <path d="M1045,307 V136" class="ed" marker-end="url(#a1)"/>
+      <text x="1053" y="226" class="lb">是：等客戶回饋</text>
+      <path d="M975,345 H940" class="ed" marker-end="url(#a1)"/>
+      <text x="958" y="337" text-anchor="middle" class="lb">否</text>
+      <path d="M1120,108 H1190 V548 H1120" class="ed" marker-end="url(#a1)"/>
+      <text x="1208" y="330" class="lb" text-anchor="middle" transform="rotate(-90 1208 330)">提醒客戶回覆</text>
+      <path d="M970,548 H940" class="ed" marker-end="url(#a1)"/>
+      <!-- 需調整 -->
+      <path d="M540,546 H505 V476" class="ed loop" marker-end="url(#a3)"/>
+      <text x="495" y="522" text-anchor="end" class="lb b">需調整：重新打樣</text>
+      <text x="495" y="538" text-anchor="end" class="lb b">新一輪</text>
+      <!-- 展延 -->
+      <path d="M505,420 V340 H610" class="ed opt" marker-end="url(#a2)"/>
+      <text x="515" y="332" class="lb w">來不及</text>
+      <path d="M665,312 V136" class="ed opt" marker-end="url(#a2)"/>
+      <text x="659" y="252" text-anchor="end" class="lb w">送審</text>
+      <path d="M725,136 V312" class="ed opt" marker-end="url(#a2)"/>
+      <text x="731" y="252" class="lb w">核准／駁回</text>
+    <metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTozZGVmZDYzMy1hNmEyLTQ1ZDItOTVjNy1mNGQwZDBlOTk1MjIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaFjp4PxfXDWOu+Q2mgYJXxoAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpmMzkwMDg4NC1lMTFlLTRlYTktOWQ1Zi01NWFhYzVkNzI2YjdscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoFo+uK/+EcltcsuRIq9iLkQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggGtPc5LkrSfQ0YoO9zGY3SrEyxjIbtQ3x5+z8RFoQujukZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaJMtAxB6dY0an2unmV1CYhEAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYILmeN3QdbgPWcDXHd8bmKq9tmXrAkiI/hDPZoVtjsYtXZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSAHZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjNkZWZkNjMzLWE2YTItNDVkMi05NWM3LWY0ZDBkMGU5OTUyMi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjg3ZmYwNDY1LThmMDEtNDBjZC1hZmExLWQxNTMxNDBlMTY1OHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAa09zkuStJ9DRig73MZjdKsTLGMhu1DfHn7PxEWhC6O6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggiWSwfXMAHbfch+LOnJZCUENG1B8EIJ2WoQtNgjhhkuuiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggGN6dEFwWVKqbznX43On7Zj5sKDN66seLSfXfHvP6UPd0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQMbIkc9fZI6QXRz0w6MCAsNSHudQMX+QnanKqA4xUZlTLpCSub6DUMEqK7HfZTbNoOw7I+JwTFXXDtodyKzMyhg=</c2pa:manifest></metadata></svg>

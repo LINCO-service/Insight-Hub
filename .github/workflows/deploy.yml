@@ -1,0 +1,121 @@
+name: Deploy to Cloud Run
+
+# push 到 main → 自動測試並部署成「測試版」：有自己的測試網址，正式網址不受影響。
+# 要把目前的程式變成「正式版」：到 Actions 手動執行這個 workflow，target 選 prod（Angie 說「上線」時才做）。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "test = 只更新測試網址；prod = 上線到正式網址"
+        type: choice
+        options: [test, prod]
+        default: test
+      ref:
+        description: "要部署哪一版程式（commit 編號）；留空 = main 最新。退回舊版時填舊版的 commit"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-linco-insight-hub
+  cancel-in-progress: false
+
+env:
+  PROJECT: my-project-115jul
+  REGION: asia-east1
+  SERVICE: linco-insight-hub
+  IMAGE: asia-east1-docker.pkg.dev/my-project-115jul/cloud-run-source-deploy/linco-insight-hub
+  RUN_SA: insight-hub-run@my-project-115jul.iam.gserviceaccount.com
+  BASE_URL: https://linco-insight-hub-6cjnstq6va-de.a.run.app
+  TEST_URL: https://test---linco-insight-hub-6cjnstq6va-de.a.run.app
+  LINE_CHANNEL_ID: "2010620345"
+  TARGET: ${{ github.event.inputs.target || 'test' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+
+      - name: Tests (in-memory mode, no production data)
+        run: |
+          python -m pip install --quiet Flask requests pytest
+          python -m pytest -q tests
+
+      - name: Authenticate to Google Cloud (keyless)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/335998383755/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: github-deployer@my-project-115jul.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build image
+        run: |
+          TAG="$(date +%Y%m%d-%H%M)-$(git rev-parse --short=7 HEAD)"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          BUILD_ID="$(gcloud builds submit --tag "$IMAGE:$TAG" --region="$REGION" --project="$PROJECT" --async --quiet --format='value(id)')"
+          for i in $(seq 1 60); do
+            STATUS="$(gcloud builds describe "$BUILD_ID" --region="$REGION" --project="$PROJECT" --format='value(status)')"
+            echo "build status: $STATUS"
+            case "$STATUS" in
+              SUCCESS) exit 0 ;;
+              FAILURE|INTERNAL_ERROR|TIMEOUT|CANCELLED|EXPIRED) exit 1 ;;
+            esac
+            sleep 10
+          done
+          exit 1
+
+      - name: Deploy to Cloud Run
+        run: |
+          COMMON=(--image "$IMAGE:$TAG" --region "$REGION" --project "$PROJECT"
+            --service-account "$RUN_SA" --allow-unauthenticated --max-instances 1 --memory 512Mi --cpu-boost --quiet
+            --set-secrets "SECRET_KEY=ih-secret-key:latest,LINE_CHANNEL_SECRET=ih-line-channel-secret:latest,SYS_PASSWORD=ih-sys-password:latest")
+          if ! gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" >/dev/null 2>&1; then
+            # 服務還不存在（第一次部署）：Cloud Run 不允許新服務用 --no-traffic，先建立服務，再照下面的流程掛測試網址
+            echo "first deploy: creating service"
+            gcloud run deploy "$SERVICE" "${COMMON[@]}" \
+              --set-env-vars "DATA_BACKEND=firestore,LINE_CHANNEL_ID=$LINE_CHANNEL_ID,BASE_URL=$BASE_URL,RELEASE=prod"
+          fi
+          if [ "$TARGET" = "prod" ]; then
+            URL="$BASE_URL"; RELEASE=prod; EXTRA=()
+          else
+            # 測試版：新的修訂版本不接正式流量，只掛在 test 這個測試網址上
+            URL="$TEST_URL"; RELEASE=test; EXTRA=(--no-traffic --tag test)
+          fi
+          echo "CHECK_URL=$URL" >> "$GITHUB_ENV"
+          gcloud run deploy "$SERVICE" "${COMMON[@]}" "${EXTRA[@]}" \
+            --set-env-vars "DATA_BACKEND=firestore,LINE_CHANNEL_ID=$LINE_CHANNEL_ID,BASE_URL=$URL,RELEASE=$RELEASE"
+          if [ "$TARGET" = "prod" ]; then
+            gcloud run services update-traffic "$SERVICE" --to-latest --region "$REGION" --project "$PROJECT" --quiet
+          fi
+
+      - name: Remove old images (keep newest 40 — 正式版用的舊映像檔不能被刪掉)
+        continue-on-error: true
+        run: |
+          gcloud artifacts docker images list "$IMAGE" --project "$PROJECT" --sort-by=~CREATE_TIME --format='value(version)' \
+            | tail -n +41 | while read -r DIGEST; do
+                gcloud artifacts docker images delete "$IMAGE@$DIGEST" --delete-tags --quiet --project "$PROJECT" || true
+              done
+
+      - name: Health check
+        run: |
+          WANT="$(grep -o 'VERSION = "[^"]*"' app.py | cut -d'"' -f2)"
+          echo "checking $CHECK_URL for $WANT $TARGET"
+          for i in 1 2 3 4 5 6 7 8; do
+            out="$(curl -s "$CHECK_URL/api/status" || true)"
+            echo "status: $out"
+            echo "$out" | grep -q '"ok":true' && echo "$out" | grep -q '"backend":"firestore"' \
+              && echo "$out" | grep -q "\"version\":\"$WANT\"" && echo "$out" | grep -q "\"channel\":\"$TARGET\"" && OK=1 && break
+            sleep 10
+          done
+          echo "production now: $(curl -s "$BASE_URL/api/status" || true)"
+          [ "${OK:-}" = "1" ]

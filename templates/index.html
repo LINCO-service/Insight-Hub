@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>百鮮智庫</title>
+<style>
+:root{
+  --bg:#f1f4f3; --surface:#ffffff; --ink:#14221e; --muted:#5a6a65; --line:#d6dedb;
+  --accent:#0d6b5a; --accent-ink:#ffffff; --accent-soft:#e2f0ec;
+  --pending:#9a5b00; --pending-soft:#fdf1d8; --danger:#b3261e; --note-bg:#f3f1ea;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;
+  --bg:#101614; --surface:#18211e; --ink:#e7efec; --muted:#9bada7; --line:#2c3a36;
+  --accent:#4fc0a8; --accent-ink:#06211b; --accent-soft:#17332d;
+  --pending:#f0b755; --pending-soft:#3a2c10; --danger:#ff8a80; --note-bg:#1f2a27;}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.7}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body.busy button{pointer-events:none;opacity:.6}
+
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 20px}
+.top-in{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;cursor:pointer}
+.brand h1{font-size:21px;margin:0;font-weight:700;letter-spacing:.02em}
+.ver{font-size:12px;border:1px solid var(--pending);color:var(--pending);background:var(--pending-soft);border-radius:4px;padding:1px 8px}
+.ver.prod{border-color:var(--line);color:var(--muted);background:none}
+.who{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 14px;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink);display:inline-block}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:500}
+.btn.small{padding:3px 10px;font-size:13px}
+.btn.danger{color:var(--danger)}
+.btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+select.mini{padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px}
+
+.bar{max-width:1180px;margin:0 auto;padding:16px 20px 0;display:flex;gap:8px;flex-wrap:wrap}
+.bar input[type=search],.bar input[type=text]{flex:1 1 260px;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.wrap{max-width:1180px;margin:0 auto;padding:16px 20px 40px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;align-items:start}
+.wrap.one{grid-template-columns:minmax(0,1fr)}
+.nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:4px}
+.nav button{display:flex;justify-content:space-between;gap:8px;text-align:left;border:0;background:none;padding:8px 12px;border-radius:6px;cursor:pointer;border-left:3px solid transparent}
+.nav button:hover{background:var(--accent-soft)}
+.nav button[aria-pressed="true"]{background:var(--accent-soft);border-left-color:var(--accent);font-weight:700}
+.nav .n{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:400}
+.nav hr{width:100%;border:0;border-top:1px solid var(--line);margin:8px 0}
+.nav .pend[aria-pressed="true"]{background:var(--pending-soft);border-left-color:var(--pending)}
+@media (max-width:760px){.wrap{grid-template-columns:minmax(0,1fr);gap:14px;padding:14px 16px 40px}
+  .nav{position:static;flex-direction:row;flex-wrap:wrap}.nav hr{display:none}
+  .nav button{border:1px solid var(--line);border-left-width:1px;background:var(--surface);padding:5px 10px}
+  .nav button[aria-pressed="true"]{border-color:var(--accent)}
+  .who{margin-left:0}}
+
+.status{color:var(--muted);font-size:13px;margin:0 0 10px;min-height:1.7em}
+.status.err{color:var(--danger)}
+.list{display:flex;flex-direction:column;gap:12px}
+.group{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.08em;margin:10px 0 0}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.item.pending{border-left:4px solid var(--pending)}
+.item h2{font-size:16.5px;margin:0;line-height:1.5}
+.head{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.pill{flex:none;font-size:12px;border-radius:999px;padding:1px 10px;background:var(--pending-soft);color:var(--pending);border:1px solid var(--pending)}
+.lab{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.ans{white-space:pre-wrap;max-width:74ch}
+.ans .sec{font-weight:700;font-size:15.5px;margin:12px 0 4px;padding-left:8px;border-left:4px solid var(--accent)}
+.ans .fl{display:flex;gap:8px;align-items:baseline;margin:4px 0}
+.chip{flex:none;min-width:5.6em;text-align:center;font-size:12.5px;font-weight:700;border-radius:4px;padding:0 8px;--cl:90%;--ct:24%;background:hsl(var(--h) 60% var(--cl));color:hsl(var(--h) 65% var(--ct))}
+@media (prefers-color-scheme:dark){.chip{--cl:24%;--ct:85%}}
+.note{background:var(--note-bg);border-radius:6px;padding:8px 12px;white-space:pre-wrap;font-size:14px}
+.item a,.note a{color:var(--accent);text-decoration:underline;word-break:break-all}
+.flow{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.flow img{display:block;width:100%;min-width:900px}
+.filebox{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--muted)}
+.tag{background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 8px}
+.acts{margin-left:auto;display:flex;gap:6px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:8px;padding:28px;text-align:center;color:var(--muted)}
+
+.tw{overflow:auto;max-height:min(calc(100vh - 230px),720px);margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.ans .tw{max-height:520px}
+.tbl{border-collapse:collapse;width:100%;font-size:14px;white-space:normal}
+.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:6px 12px;text-align:left;vertical-align:top}
+.tbl th{position:sticky;top:0;background:var(--accent-soft);color:var(--accent);white-space:nowrap;cursor:pointer;z-index:1}
+.tbl th[data-d="1"]::after{content:" ▲";font-size:10px}
+.tbl th[data-d="-1"]::after{content:" ▼";font-size:10px}
+.ans .tbl td:first-child{white-space:nowrap;color:var(--muted)}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .chip{display:inline-block}
+.pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:14px}
+.panel h2{font-size:17px;margin:0 0 6px}
+.panel p{margin:0 0 8px;color:var(--muted);font-size:14px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0;width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.form{padding:20px;display:flex;flex-direction:column;gap:12px}
+.form h3{margin:0;font-size:18px}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);font-weight:500}
+.form input[type=text],.form select,.form textarea{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:15px}
+.form textarea{resize:vertical;min-height:110px;line-height:1.6}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.row2{grid-template-columns:1fr}}
+.form .chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.form .foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.form .foot .sp{flex:1}
+.ferr{color:var(--danger);font-size:13px;min-height:1.4em;margin:0}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand" id="brand" title="回到智庫首頁"><h1>百鮮智庫</h1><span class="ver" id="ver"></span></div>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+
+<div id="vKb">
+  <div class="bar">
+    <input id="q" type="search" placeholder="搜尋關鍵字，例如：打樣、交期、認證" aria-label="搜尋">
+    <button class="btn primary" id="addBtn" type="button" hidden>新增條目</button>
+  </div>
+  <div class="wrap">
+    <nav class="nav" id="nav" aria-label="分類"></nav>
+    <main>
+      <p class="status" id="status" role="status">資料載入中…</p>
+      <div class="list" id="list"></div>
+    </main>
+  </div>
+</div>
+
+<div id="vAdmin" hidden>
+  <div class="wrap one">
+    <main>
+      <div class="tabs" id="adminTabs"></div>
+      <p class="status" id="aStatus" role="status"></p>
+      <div id="adminBody"></div>
+    </main>
+  </div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form class="form" id="form">
+    <h3 id="dlgTitle">新增條目</h3>
+    <div class="row2">
+      <label>分類<select id="fCat"></select></label>
+      <label>可以問誰／轉給誰<select id="fOwner"></select></label>
+    </div>
+    <label>標題（客戶怎麼問，或服務名稱）<input type="text" id="fTitle" maxlength="200"></label>
+    <label>對客戶的回覆／說明（{年資} 會自動換成成立至今的年數；「・類別：內容」會變色塊；「| 欄 | 欄 |」會變表格）<textarea id="fAnswer"></textarea></label>
+    <label>內部備註（不對客戶說）<textarea id="fNote" style="min-height:70px"></textarea></label>
+    <label>關鍵字（用逗號分開）<input type="text" id="fTags"></label>
+    <label class="chk"><input type="checkbox" id="fConfirmed">內容已由主管確認，可直接對客戶使用</label>
+    <p class="ferr" id="fErr" role="alert"></p>
+    <div class="foot">
+      <button class="btn danger" type="button" id="delBtn">刪除</button>
+      <span class="sp"></span>
+      <button class="btn" type="button" id="cancelBtn">取消</button>
+      <button class="btn primary" type="submit" id="saveBtn">儲存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="udlg" aria-labelledby="uTitle">
+  <form class="form" id="uform">
+    <h3 id="uTitle">新增人員</h3>
+    <div class="row2">
+      <label>工號<input type="text" id="uEid" maxlength="20" autocomplete="off"></label>
+      <label>姓名（綁定時要輸入相同的姓名）<input type="text" id="uName" maxlength="40" autocomplete="off"></label>
+    </div>
+    <div class="row2">
+      <label>部門<input type="text" id="uDept" maxlength="40" list="deptList" autocomplete="off"></label>
+      <label>角色<select id="uRole"></select></label>
+    </div>
+    <datalist id="deptList"><option value="業務部"><option value="業務後勤"><option value="行銷設計"><option value="研發技術部"><option value="品質部"><option value="廠務部"><option value="管理部"><option value="總經理室"></datalist>
+    <p class="ferr" id="uErr" role="alert"></p>
+    <div class="foot"><span class="sp"></span>
+      <button class="btn" type="button" id="uCancel">取消</button>
+      <button class="btn primary" type="submit">儲存</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+var CATS=[{id:"company",name:"公司背景"},{id:"service",name:"服務項目"},{id:"respond",name:"客戶需求應對"},{id:"faq",name:"客戶常見問題"},{id:"system",name:"系統與表單"},{id:"guide",name:"新人須知"}];
+var OWNERS=["業務","業務助理","研發技術部","品質部","廠務部","行銷設計","管理部","主管"];
+var ROLES={admin:"管理員",editor:"編輯者",viewer:"檢視者"},RANK={viewer:1,editor:2,admin:3};
+var rows=[],loaded=false,editId=null,delArmed=false,me=null,view="kb",atab="users",preview="";
+var state={q:"",cat:"all",pending:false},users=[],logs=[],tstate={};
+function $(i){return document.getElementById(i)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function btn(text,cls,fn){var b=el("button","btn "+(cls||""),text);b.type="button";b.addEventListener("click",fn);return b}
+function catName(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i].name;return "其他"}
+function catIdx(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return i;return 99}
+function fill(t){return String(t||"").split("{年資}").join(String(new Date().getFullYear()-1988))}
+function setStatus(t,err){var s=$("status");s.textContent=t;s.className="status"+(err?" err":"")}
+function role(){var r=me?me.role:"viewer";if(preview&&RANK[preview]<RANK[r])r=preview;return r}
+function can(r){return RANK[role()]>=RANK[r]}
+
+/* 所有寫入都走 api()：未回應前鎖住按鈕，避免重複送出 */
+var pending=0;
+function api(method,url,body){
+  var write=method!=="GET";
+  if(write){if(document.body.classList.contains("busy"))return Promise.reject(new Error("處理中，請稍候"));pending++;document.body.classList.add("busy")}
+  return fetch(url,{method:method,credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"insight-hub"},body:body?JSON.stringify(body):undefined})
+    .then(function(res){return res.text().then(function(t){
+      var j=null;try{j=JSON.parse(t)}catch(e){}
+      if(res.status===401){location.href="/login";throw new Error("請重新登入")}
+      if(!res.ok||!j)throw new Error(j&&j.error?j.error:"伺服器沒有正常回應（"+res.status+"），請稍後再試");
+      return j})})
+    .finally(function(){if(write){pending--;if(pending<=0){pending=0;document.body.classList.remove("busy")}}});
+}
+
+function linkify(parent,text){
+  var re=/https?:\/\/[^\s，。；、）（()<>"]+/g,last=0,m;
+  while((m=re.exec(text))){
+    if(m.index>last)parent.appendChild(document.createTextNode(text.slice(last,m.index)));
+    var a=document.createElement("a");a.href=m[0].replace(/^http:\/\//,"https://");a.textContent=m[0];a.target="_blank";a.rel="noopener";
+    parent.appendChild(a);last=m.index+m[0].length;
+  }
+  if(last<text.length)parent.appendChild(document.createTextNode(text.slice(last)));
+}
+function colorCats(tb){
+  if(tb.rows.length<2||!/^(分類|類別|品類)$/.test(tb.rows[0].cells[0].textContent.trim()))return;
+  var seen={},n=0;
+  for(var r=1;r<tb.rows.length;r++){
+    var td=tb.rows[r].cells[0],t=td?td.textContent.trim():"";if(!t)continue;
+    if(!(t in seen))seen[t]=n++;
+    td.textContent="";var c=el("span","chip",t);c.style.setProperty("--h",String((seen[t]*137+150)%360));td.appendChild(c);
+  }
+}
+function sortable(tb){
+  var ths=tb.rows.length?tb.rows[0].cells:[];
+  for(var c=0;c<ths.length;c++)(function(c){
+    ths[c].title="點一下依這一欄排序";
+    ths[c].addEventListener("click",function(){
+      var dir=ths[c].getAttribute("data-d")==="1"?-1:1;
+      var rs=[].slice.call(tb.rows,1);
+      rs.sort(function(a,b){return dir*((a.cells[c]?a.cells[c].textContent:"").localeCompare(b.cells[c]?b.cells[c].textContent:"","zh-Hant",{numeric:true}))});
+      rs.forEach(function(r){tb.appendChild(r)});
+      for(var k=0;k<ths.length;k++)ths[k].removeAttribute("data-d");
+      ths[c].setAttribute("data-d",String(dir));
+    });
+  })(c);
+}
+function renderAns(t){
+  var box=el("div","ans"),lines=t.split("\n"),k=0;
+  for(var i=0;i<lines.length;i++){
+    if(/^\s*\|/.test(lines[i])){
+      var tb=el("table","tbl"),first=true;
+      while(i<lines.length&&/^\s*\|/.test(lines[i])){
+        if(!/^[\s:\-|]+$/.test(lines[i])){
+          var cs=lines[i].trim().replace(/^\||\|$/g,"").split("|"),tr=el("tr");
+          for(var ci=0;ci<cs.length;ci++){var td=el(first?"th":"td");linkify(td,cs[ci].trim());tr.appendChild(td)}
+          tb.appendChild(tr);first=false;
+        }
+        i++;
+      }
+      i--;colorCats(tb);sortable(tb);var tw=el("div","tw");tw.appendChild(tb);box.appendChild(tw);continue;
+    }
+    var s=lines[i],m1=/^【(.+)】$/.exec(s),m2=/^・([^：]{1,5})：(.*)$/.exec(s),d;
+    if(m1){d=el("div","sec",m1[1])}
+    else if(m2){d=el("div","fl");var c=el("span","chip",m2[1]);c.style.setProperty("--h",String((k*137+150)%360));k++;d.appendChild(c);var sp=el("span");linkify(sp,m2[2]);d.appendChild(sp)}
+    else{d=el("div");linkify(d,s||"\u00a0")}
+    box.appendChild(d);
+  }
+  return box;
+}
+
+/* ---------------- 智庫 ---------------- */
+function matches(r){
+  if(state.cat!=="all"&&r.cat!==state.cat)return false;
+  if(state.pending&&r.confirmed)return false;
+  var q=state.q.trim().toLowerCase();
+  if(!q)return true;
+  var hay=fill([r.title,r.answer,r.note,r.owner,(r.tags||[]).join(" ")].join(" ")).toLowerCase();
+  var parts=q.split(/\s+/);
+  for(var i=0;i<parts.length;i++)if(hay.indexOf(parts[i])<0)return false;
+  return true;
+}
+function renderNav(){
+  var nav=$("nav");nav.textContent="";
+  function add(id,name,n,cls){
+    var b=el("button",cls||"");b.type="button";
+    b.appendChild(el("span","",name));b.appendChild(el("span","n","（"+n+"）"));
+    var on=cls==="pend"?state.pending:(state.cat===id);
+    b.setAttribute("aria-pressed",on?"true":"false");
+    b.addEventListener("click",function(){if(cls==="pend")state.pending=!state.pending;else state.cat=id;render()});
+    nav.appendChild(b);
+  }
+  add("all","全部",rows.length);
+  CATS.forEach(function(c){add(c.id,c.name,rows.filter(function(r){return r.cat===c.id}).length)});
+  nav.appendChild(el("hr"));
+  add("pend","只看待確認",rows.filter(function(r){return !r.confirmed}).length,"pend");
+}
+function renderItem(r){
+  var it=el("article","item"+(r.confirmed?"":" pending"));
+  var head=el("div","head");head.appendChild(el("h2","",fill(r.title)||"（未命名）"));
+  if(!r.confirmed)head.appendChild(el("span","pill","待確認"));
+  it.appendChild(head);
+  if(r.answer){it.appendChild(renderAns(fill(r.answer)))}
+  if(r.note){var n=el("div");n.appendChild(el("div","lab","內部備註（不對客戶說）"));var nd=el("div","note");linkify(nd,fill(r.note));n.appendChild(nd);it.appendChild(n)}
+  if(r.img&&/^[\w-]+\.svg$/.test(r.img)){var fw=el("div","flow"),im=document.createElement("img");im.src="/files/"+r.img;im.alt=fill(r.title)+"流程圖";if(+r.imgw>0)im.style.minWidth=Math.min(2400,+r.imgw)+"px";fw.appendChild(im);it.appendChild(fw)}
+  if(r.file&&/^[\w-]+\.(docx|xlsx|pdf)$/.test(r.file)){
+    var fb=el("div","filebox"),fn=r.fileName||r.file,a=el("a","btn","下載附件："+fn);
+    a.href="/files/"+r.file+"?name="+encodeURIComponent(fn);fb.appendChild(a);it.appendChild(fb);
+  }
+  var m=el("div","meta");
+  if(r.owner)m.appendChild(el("span","","可以問："+r.owner));
+  (r.tags||[]).forEach(function(t){m.appendChild(el("span","tag",t))});
+  var acts=el("div","acts");
+  if(r.answer){
+    var cp=btn("複製回覆","small",function(){
+      navigator.clipboard.writeText(fill(r.answer)).then(function(){cp.textContent="已複製";setTimeout(function(){cp.textContent="複製回覆"},1500)})
+        .catch(function(e){cp.textContent="無法複製，請手動選取"});
+    });
+    acts.appendChild(cp);
+  }
+  if(can("editor"))acts.appendChild(btn("編輯","small",function(){openForm(r)}));
+  m.appendChild(acts);it.appendChild(m);return it;
+}
+function render(){
+  renderNav();
+  $("addBtn").hidden=!can("editor");
+  var list=$("list");list.textContent="";
+  if(!loaded)return;
+  var shown=rows.filter(matches);
+  if(!rows.length){list.appendChild(el("div","empty","智庫還沒有內容。"));setStatus("");return}
+  if(!shown.length){list.appendChild(el("div","empty","找不到符合的條目。換個關鍵字試試。"));setStatus("共 "+rows.length+" 筆，符合 0 筆");return}
+  var last=null;
+  shown.forEach(function(r){
+    if(state.cat==="all"&&r.cat!==last){list.appendChild(el("div","group",catName(r.cat)));last=r.cat}
+    list.appendChild(renderItem(r));
+  });
+  setStatus("共 "+rows.length+" 筆，顯示 "+shown.length+" 筆");
+}
+function sortRows(){rows.sort(function(a,b){return catIdx(a.cat)-catIdx(b.cat)||(a.order||0)-(b.order||0)})}
+function loadEntries(){
+  return api("GET","/api/entries").then(function(j){rows=j.entries;sortRows();loaded=true;render()})
+    .catch(function(e){setStatus(e.message,true)});
+}
+function readForm(){
+  return {cat:$("fCat").value,owner:$("fOwner").value,title:$("fTitle").value.trim(),answer:$("fAnswer").value.trim(),
+    note:$("fNote").value.trim(),tags:$("fTags").value.split(/[,，、]/).map(function(s){return s.trim()}).filter(Boolean),confirmed:$("fConfirmed").checked};
+}
+function openForm(r){
+  editId=r?r.id:null;delArmed=false;
+  var v=r||{cat:state.cat==="all"?"faq":state.cat,owner:"業務",title:"",answer:"",note:"",tags:[],confirmed:false};
+  $("dlgTitle").textContent=editId?"編輯條目":"新增條目";
+  $("fCat").value=v.cat||"faq";$("fOwner").value=OWNERS.indexOf(v.owner)>=0?v.owner:"業務";
+  $("fTitle").value=v.title||"";$("fAnswer").value=v.answer||"";$("fNote").value=v.note||"";
+  $("fTags").value=(v.tags||[]).join("，");$("fConfirmed").checked=!!v.confirmed;
+  $("fErr").textContent="";$("delBtn").textContent="刪除";$("delBtn").style.display=(editId&&can("admin"))?"":"none";
+  $("dlg").showModal();
+}
+$("form").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var v=readForm();
+  if(!v.title){$("fErr").textContent="請填寫標題。";return}
+  var p=editId?api("PUT","/api/entries/"+editId,v):api("POST","/api/entries",v);
+  p.then(function(j){
+    var e=j.entry,hit=false;
+    for(var i=0;i<rows.length;i++)if(rows[i].id===e.id){rows[i]=e;hit=true}
+    if(!hit)rows.push(e);
+    sortRows();$("dlg").close();render();
+  }).catch(function(e){$("fErr").textContent=e.message});
+});
+$("delBtn").addEventListener("click",function(){
+  if(!editId)return;
+  if(!delArmed){delArmed=true;$("delBtn").textContent="再按一次確定刪除";return}
+  api("DELETE","/api/entries/"+editId).then(function(){rows=rows.filter(function(r){return r.id!==editId});$("dlg").close();render()})
+    .catch(function(e){$("fErr").textContent=e.message});
+});
+$("cancelBtn").addEventListener("click",function(){$("dlg").close()});
+$("addBtn").addEventListener("click",function(){openForm(null)});
+$("q").addEventListener("input",function(){state.q=$("q").value;render()});
+
+/* ---------------- 通用資料表：點欄位排序、凍結表頭、每頁 10／20／50 ---------------- */
+function dataTable(key,host,cols,data){
+  var st=tstate[key]||(tstate[key]={col:-1,dir:1,size:20,page:0});
+  host.textContent="";
+  var list=data.slice();
+  if(st.col>=0){var c=cols[st.col];list.sort(function(a,b){
+    var x=c.sv?c.sv(a):String(c.text(a)||""),y=c.sv?c.sv(b):String(c.text(b)||"");
+    if(x===""&&y!=="")return 1;if(y===""&&x!=="")return -1;
+    return st.dir*String(x).localeCompare(String(y),"zh-Hant",{numeric:true})})}
+  var pages=Math.max(1,Math.ceil(list.length/st.size));if(st.page>=pages)st.page=pages-1;
+  var tw=el("div","tw"),tb=el("table","tbl"),hr=el("tr");
+  cols.forEach(function(c,i){var th=el("th","",c.label);if(c.nosort){th.style.cursor="default"}else{
+    if(st.col===i)th.setAttribute("data-d",String(st.dir));
+    th.addEventListener("click",function(){if(st.col===i)st.dir=-st.dir;else{st.col=i;st.dir=1}dataTable(key,host,cols,data)})}
+    hr.appendChild(th)});
+  tb.appendChild(hr);
+  list.slice(st.page*st.size,(st.page+1)*st.size).forEach(function(r){
+    var tr=el("tr");cols.forEach(function(c){var td=el("td");var v=c.node?c.node(r):c.text(r);
+      if(v&&v.nodeType)td.appendChild(v);else td.textContent=v==null?"":v;tr.appendChild(td)});tb.appendChild(tr)});
+  if(!list.length){var tr=el("tr"),td=el("td","","沒有資料");td.colSpan=cols.length;td.style.color="var(--muted)";tr.appendChild(td);tb.appendChild(tr)}
+  tw.appendChild(tb);host.appendChild(tw);
+  var pg=el("div","pager");
+  pg.appendChild(el("span","","共 "+list.length+" 筆，第 "+(st.page+1)+"／"+pages+" 頁"));
+  pg.appendChild(btn("上一頁","small",function(){if(st.page>0){st.page--;dataTable(key,host,cols,data)}}));
+  pg.appendChild(btn("下一頁","small",function(){if(st.page<pages-1){st.page++;dataTable(key,host,cols,data)}}));
+  var sel=el("select","mini");[10,20,50].forEach(function(n){var o=el("option","","每頁 "+n+" 筆");o.value=n;if(n===st.size)o.selected=true;sel.appendChild(o)});
+  sel.setAttribute("aria-label","每頁筆數");
+  sel.addEventListener("change",function(){st.size=+sel.value;st.page=0;dataTable(key,host,cols,data)});
+  pg.appendChild(sel);host.appendChild(pg);
+}
+
+/* ---------------- 管理：人員、操作記錄 ---------------- */
+function aStatus(t,err){var s=$("aStatus");s.textContent=t||"";s.className="status"+(err?" err":"")}
+function renderAdmin(){
+  var tabs=$("adminTabs");tabs.textContent="";
+  [["users","人員名單"],["import","匯入名單"],["perms","權限說明"],["logs","操作記錄"]].forEach(function(t){
+    var b=btn(t[1],"",function(){atab=t[0];aStatus("");renderAdmin();if(t[0]==="logs")loadLogs()});
+    b.setAttribute("aria-pressed",atab===t[0]?"true":"false");tabs.appendChild(b)});
+  var body=$("adminBody");body.textContent="";
+  if(atab==="users")drawUsers(body);
+  else if(atab==="import")drawImport(body);
+  else if(atab==="perms")drawPerms(body);
+  else drawLogs(body);
+}
+function saveUser(u,patch){
+  var b={eid:u.eid};for(var k in patch)b[k]=patch[k];
+  return api("POST","/api/admin/users",b).then(function(j){
+    for(var i=0;i<users.length;i++)if(users[i].eid===j.user.eid)users[i]=j.user;
+    aStatus("已儲存："+j.user.eid+" "+j.user.name);renderAdmin();
+  }).catch(function(e){aStatus(e.message,true);renderAdmin()});
+}
+function drawUsers(body){
+  var bar=el("div","bar");bar.style.padding="0 0 10px";
+  var q=el("input");q.type="search";q.id="uq";q.placeholder="搜尋工號、姓名、部門";q.value=tstate.uq||"";q.setAttribute("aria-label","搜尋人員");
+  bar.appendChild(q);bar.appendChild(btn("新增人員","primary",function(){openUser(null)}));body.appendChild(bar);
+  var host=el("div");body.appendChild(host);
+  function draw(){
+    var kw=(tstate.uq||"").trim().toLowerCase();
+    var data=users.filter(function(u){return !kw||[u.eid,u.name,u.dept,u.lineName].join(" ").toLowerCase().indexOf(kw)>=0});
+    dataTable("users",host,[
+      {label:"工號",text:function(u){return u.eid}},
+      {label:"姓名",text:function(u){return u.name}},
+      {label:"部門",text:function(u){return u.dept}},
+      {label:"角色",text:function(u){return u.roleName},node:function(u){
+        var s=el("select","mini");s.setAttribute("aria-label",u.name+" 的角色");
+        for(var k in ROLES){var o=el("option","",ROLES[k]);o.value=k;if(k===u.role)o.selected=true;s.appendChild(o)}
+        s.addEventListener("change",function(){saveUser(u,{role:s.value})});return s}},
+      {label:"狀態",text:function(u){return u.status==="active"?"啟用":"停用"},node:function(u){
+        var s=el("select","mini");s.setAttribute("aria-label",u.name+" 的狀態");
+        [["active","啟用"],["disabled","停用"]].forEach(function(p){var o=el("option","",p[1]);o.value=p[0];if(p[0]===u.status)o.selected=true;s.appendChild(o)});
+        s.addEventListener("change",function(){saveUser(u,{status:s.value})});return s}},
+      {label:"LINE 綁定",text:function(u){return u.bound?("已綁定　"+(u.lineName||"")):"未綁定"}},
+      {label:"綁定時間",text:function(u){return u.boundAt||""}},
+      {label:"最後登入",text:function(u){return u.lastLogin||""}},
+      {label:"操作",nosort:true,text:function(){return ""},node:function(u){
+        var d=el("div");d.style.display="flex";d.style.gap="6px";d.style.flexWrap="wrap";
+        d.appendChild(btn("編輯","small",function(){openUser(u)}));
+        if(u.bound&&u.eid!==me.eid)d.appendChild(twoStep("解除綁定",function(){
+          api("POST","/api/admin/users/"+encodeURIComponent(u.eid)+"/unbind").then(function(j){
+            for(var i=0;i<users.length;i++)if(users[i].eid===u.eid)users[i]=j.user;aStatus("已解除 "+u.name+" 的 LINE 綁定");renderAdmin()
+          }).catch(function(e){aStatus(e.message,true)})}));
+        if(u.eid!==me.eid)d.appendChild(twoStep("刪除",function(){
+          api("DELETE","/api/admin/users/"+encodeURIComponent(u.eid)).then(function(){
+            users=users.filter(function(x){return x.eid!==u.eid});aStatus("已刪除 "+u.eid+" "+u.name);renderAdmin()
+          }).catch(function(e){aStatus(e.message,true)})}));
+        return d}}
+    ],data);
+  }
+  q.addEventListener("input",function(){tstate.uq=q.value;draw()});
+  draw();
+}
+function twoStep(label,fn){var armed=false,b=btn(label,"small danger",function(){if(!armed){armed=true;b.textContent="再按一次確定";setTimeout(function(){armed=false;b.textContent=label},4000);return}fn()});return b}
+function openUser(u){
+  $("uTitle").textContent=u?"編輯人員":"新增人員";
+  $("uEid").value=u?u.eid:"";$("uEid").readOnly=!!u;$("uName").value=u?u.name:"";$("uDept").value=u?u.dept:"";
+  $("uRole").value=u?u.role:"viewer";$("uErr").textContent="";$("udlg").showModal();
+}
+$("uform").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var b={eid:$("uEid").value.trim(),name:$("uName").value.trim(),dept:$("uDept").value.trim(),role:$("uRole").value};
+  if(!b.eid||!b.name){$("uErr").textContent="請填寫工號與姓名。";return}
+  api("POST","/api/admin/users",b).then(function(j){
+    var hit=false;for(var i=0;i<users.length;i++)if(users[i].eid===j.user.eid){users[i]=j.user;hit=true}
+    if(!hit)users.push(j.user);
+    $("udlg").close();aStatus((j.created?"已新增：":"已儲存：")+j.user.eid+" "+j.user.name);renderAdmin();
+  }).catch(function(e){$("uErr").textContent=e.message});
+});
+$("uCancel").addEventListener("click",function(){$("udlg").close()});
+function drawImport(body){
+  var p=el("div","panel");p.appendChild(el("h2","","匯入人員名單"));
+  p.appendChild(el("p","","從 Excel 選取後直接貼上。每列依序是：工號、姓名、部門、角色。部門與角色可以不填，角色沒填就是檢視者。"));
+  p.appendChild(el("p","","工號已經在名單裡的人會更新姓名與部門；角色只有在該列有填時才會改。已綁定的 LINE 不受影響。"));
+  var ta=el("textarea");ta.id="impText";ta.setAttribute("aria-label","貼上名單");ta.style.cssText="width:100%;min-height:200px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-family:inherit;font-size:14px";
+  ta.placeholder="A021\t林奕君\t總經理室\t管理員\nB105\t王小明\t業務後勤\t編輯者\nB106\t陳小華\t業務部";
+  p.appendChild(ta);
+  var out=el("div");out.style.marginTop="8px";out.style.fontSize="14px";out.style.whiteSpace="pre-wrap";
+  var go=btn("匯入","primary",function(){
+    if(!ta.value.trim()){out.textContent="請先貼上名單。";return}
+    api("POST","/api/admin/users/import",{text:ta.value}).then(function(j){
+      out.textContent="新增 "+j.added+" 人、更新 "+j.updated+" 人"+(j.errors.length?"\n沒有匯入的列：\n"+j.errors.join("\n"):"");
+      return loadUsers();
+    }).catch(function(e){out.textContent=e.message});
+  });
+  go.style.marginTop="10px";p.appendChild(go);p.appendChild(out);body.appendChild(p);
+}
+function drawPerms(body){
+  var p=el("div","panel");p.appendChild(el("h2","","三種角色能做什麼"));
+  var tb=el("table","tbl");
+  [["角色","查詢、複製回覆、下載附件","新增、修改條目","刪除條目","人員管理、操作記錄"],
+   ["檢視者","可以","不行","不行","不行"],["編輯者","可以","可以","不行","不行"],["管理員","可以","可以","可以","可以"]].forEach(function(r,i){
+    var tr=el("tr");r.forEach(function(c){tr.appendChild(el(i?"td":"th",null,c))});tb.appendChild(tr)});
+  var tw=el("div","tw");tw.appendChild(tb);p.appendChild(tw);
+  p.appendChild(el("p","","能登入的人：在人員名單裡、狀態是啟用，並用 LINE 以工號與姓名完成綁定。把狀態改成停用，那個人下一次操作就會被登出。"));
+  p.appendChild(el("p","","同事換手機或換 LINE 帳號時，在人員名單按「解除綁定」，請他重新登入綁定即可。"));
+  body.appendChild(p);
+}
+function drawLogs(body){
+  var host=el("div");body.appendChild(host);
+  dataTable("logs",host,[
+    {label:"時間",text:function(r){return r.at}},{label:"工號",text:function(r){return r.eid}},
+    {label:"姓名",text:function(r){return r.name}},{label:"動作",text:function(r){return r.action}},
+    {label:"對象",text:function(r){return r.target}},{label:"內容",text:function(r){return r.detail}}],logs);
+}
+function loadUsers(){return api("GET","/api/admin/users").then(function(j){users=j.users;if(view==="admin"&&atab==="users")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
+function loadLogs(){return api("GET","/api/admin/logs").then(function(j){logs=j.logs;if(view==="admin"&&atab==="logs")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
+
+/* ---------------- 畫面切換與啟動 ---------------- */
+function show(v){
+  view=v;$("vKb").hidden=v!=="kb";$("vAdmin").hidden=v!=="admin";
+  if(v==="admin"){renderAdmin();loadUsers()}else render();
+  renderWho();
+}
+function renderWho(){
+  var w=$("who");w.textContent="";if(!me)return;
+  w.appendChild(el("span","",me.name+"（"+ROLES[me.role]+"）"));
+  if(me.role==="admin"){
+    var s=el("select","mini");s.setAttribute("aria-label","預覽其他角色看到的畫面");
+    [["","以管理員檢視"],["editor","預覽：編輯者"],["viewer","預覽：檢視者"]].forEach(function(p){var o=el("option","",p[1]);o.value=p[0];if(p[0]===preview)o.selected=true;s.appendChild(o)});
+    s.addEventListener("change",function(){preview=s.value;if(preview&&view==="admin")show("kb");else{render();renderWho()}});
+    w.appendChild(s);
+    if(!preview){var b=btn(view==="admin"?"回到智庫":"人員管理","small",function(){show(view==="admin"?"kb":"admin")});w.appendChild(b)}
+  }
+  var out=el("a","btn small","登出");out.href="/logout";w.appendChild(out);
+}
+$("brand").addEventListener("click",function(){show("kb")});
+(function boot(){
+  CATS.forEach(function(c){var o=el("option","",c.name);o.value=c.id;$("fCat").appendChild(o)});
+  OWNERS.forEach(function(n){var o=el("option","",n);o.value=n;$("fOwner").appendChild(o)});
+  for(var k in ROLES){var o=el("option","",ROLES[k]);o.value=k;$("uRole").appendChild(o)}
+  api("GET","/api/me").then(function(j){
+    me=j.user;
+    var v=$("ver");v.textContent=(j.channel==="prod"?"":"測試版 ")+j.version;if(j.channel==="prod")v.className="ver prod";
+    renderWho();return loadEntries();
+  }).catch(function(e){setStatus(e.message,true)});
+})();
+</script>
+</body>
+</html>

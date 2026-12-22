@@ -1,0 +1,38 @@
+# 百鮮智庫（Insight-Hub）— 給 Claude 的維護規則
+
+## 這是什麼
+給業務助理與新進業務查詢的內部知識庫：公司背景、服務項目、客戶需求應對、常見問題、系統與表單、新人須知。
+2026-12 先在 claude.ai artifact 做到測試版 v0.11，之後搬到公司雲端（本 repo），版本從 v1.0 起算。
+
+## 架構
+- `app.py` Flask（`create_app()`）；`templates/index.html` 單檔前端（原生 JS、沒有任何 CDN 或外連）；`templates/page.html` 登入／綁定／訊息頁
+- `store.py` 資料層：MemoryStore（本機、測試）／FirestoreStore（正式，集合 `ih_entries`、`ih_users`、`ih_logs`，15 秒讀取快取，Cloud Run max-instances=1）
+- `seed/entries.json`：資料庫是空的時候才會匯入的初始條目。**正式資料以 Firestore 為準**，上線後改條目內容是在系統裡改，不是改這個檔
+- `files/`：流程圖與表單附件，經 `/files/<檔名>` 登入後讀取；條目用 `img`／`imgw`／`file`／`fileName` 欄位指向它們（編輯條目時這四欄會保留）
+- 登入：LINE Login 網頁授權（channel 2010620345「百鮮流程系統」）＋工號與姓名綁定；另有系統帳號 `Admin`（密碼在 Secret Manager 的 `ih-sys-password`，**絕不寫進 repo 或對話**）
+- 機密只放 Secret Manager：`ih-secret-key`、`ih-line-channel-secret`、`ih-sys-password`
+- 角色：viewer 檢視者／editor 編輯者／admin 管理員（`need()` 裝飾器在後端擋，前端只是隱藏按鈕）
+- 所有寫入 API 都要帶 `X-Requested-With: insight-hub`（前端一律走 `api()`），並呼叫 `log()` 留操作記錄
+
+## 條目內容的顯示規則（前端 `renderAns`）
+- `{年資}` → 當年年份減 1988
+- `【標題】` 獨立一行 → 粗體段落標題
+- `・類別：內容`（類別 5 個字以內）→ 類別變色塊
+- 連續以 `|` 開頭的行 → 表格（第一列是表頭，可點欄位排序、表頭凍結）；第一欄表頭是「分類／類別／品類」時，該欄依值上色
+- 網址自動變成連結（http 會改走 https）
+
+## Angie 的規則
+- 新功能先到測試網址，她說「上線」才切正式版；每次改版都要告訴她版本號（正式版／測試版），並更新 `DEPLOY.md` 最上面的版本資訊
+- 部署步驟只寫在 `DEPLOY.md`，不要在對話裡重貼
+- 條目裡她親口定的規則（打樣費、MOQ、付款條件、簽核流程、可公開客戶等）不可自行改寫；我自己補的句子要告訴她
+- 客戶名單只有她確認過的才能寫進條目；其他客戶不留文字
+- Claude 的工作環境連不到 Cloud Run 也看不到 Actions：部署結果要請她回報，不可自行宣稱部署成功
+
+## 改版流程
+1. 改完更新 `app.py` 的 `VERSION` 與下方版本紀錄
+2. `python -m pytest -q tests` 必須全過（含前端 JS 語法檢查）
+3. push 到 main → 自動部署到測試網址
+4. 她說上線 → Actions 手動執行，target 選 prod
+
+## 版本紀錄
+- v1.0（2026-12-22）搬到公司雲端的第一版：58 筆條目、兩張流程圖、兩份表單；LINE 登入＋工號綁定、系統帳號、三級角色、人員管理（新增、匯入、角色、停用、解除綁定）、操作記錄；條目表格與分類色塊

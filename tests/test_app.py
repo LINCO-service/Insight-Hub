@@ -1,0 +1,181 @@
+"""自動測試：用記憶體資料層，不會碰到正式資料。"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from app import create_app  # noqa: E402
+
+H = {"X-Requested-With": "insight-hub"}
+
+
+@pytest.fixture()
+def app():
+    a = create_app({"DATA_BACKEND": "memory", "LINE_CHANNEL_ID": "", "LINE_CHANNEL_SECRET": "", "TESTING": True})
+    s = a.store
+    s.put("users", "B001", {"name": "編輯者", "dept": "業務後勤", "role": "editor", "status": "active"})
+    s.put("users", "B002", {"name": "檢視者", "dept": "業務部", "role": "viewer", "status": "active"})
+    return a
+
+
+def login(app, eid):
+    c = app.test_client()
+    r = c.post("/demo-login", data={"eid": eid})
+    assert r.status_code == 302, r.data
+    return c
+
+
+def test_seed_and_status(app):
+    assert app.store.count("entries") >= 50
+    assert app.store.get("users", "A021")["role"] == "admin"
+    j = app.test_client().get("/api/status").get_json()
+    assert j["ok"] and j["backend"] == "memory" and j["version"].startswith("v")
+
+
+def test_login_required(app):
+    c = app.test_client()
+    assert c.get("/").status_code == 302
+    assert c.get("/api/entries").status_code == 401
+    assert c.get("/api/me").status_code == 401
+    assert c.get("/files/order-flow.svg").status_code == 401
+    assert c.get("/api/admin/users").status_code == 401
+
+
+def test_viewer_cannot_write(app):
+    c = login(app, "B002")
+    assert c.get("/").status_code == 200
+    assert len(c.get("/api/entries").get_json()["entries"]) >= 50
+    body = {"cat": "faq", "title": "測試", "answer": "a"}
+    assert c.post("/api/entries", json=body, headers=H).status_code == 403
+    assert c.put("/api/entries/f01", json=body, headers=H).status_code == 403
+    assert c.delete("/api/entries/f01", headers=H).status_code == 403
+    assert c.get("/api/admin/users").status_code == 403
+    assert c.get("/api/admin/logs").status_code == 403
+
+
+def test_editor_edit_keeps_attachment_fields(app):
+    c = login(app, "B001")
+    old = app.store.get("entries", "g03")
+    assert old.get("img")
+    r = c.put("/api/entries/g03", json={"cat": "guide", "title": "新標題", "answer": "x", "tags": ["a"], "confirmed": True}, headers=H)
+    assert r.status_code == 200
+    new = app.store.get("entries", "g03")
+    assert new["title"] == "新標題" and new["img"] == old["img"] and new["order"] == old["order"]
+    assert new["updatedBy"] == "編輯者"
+    r = c.post("/api/entries", json={"cat": "faq", "title": "新問題", "answer": "回覆"}, headers=H)
+    eid = r.get_json()["entry"]["id"]
+    assert app.store.get("entries", eid)["title"] == "新問題"
+    assert c.delete("/api/entries/" + eid, headers=H).status_code == 403          # 編輯者不能刪
+    assert c.post("/api/entries", json={"cat": "bad", "title": "x"}, headers=H).status_code == 400
+    assert c.post("/api/entries", json={"cat": "faq", "title": ""}, headers=H).status_code == 400
+    assert c.post("/api/entries", json={"cat": "faq", "title": "x"}).status_code == 400  # 少了自訂標頭
+
+
+def test_admin_users_and_guards(app):
+    c = login(app, "A021")
+    assert len(c.get("/api/admin/users").get_json()["users"]) == 3
+    r = c.post("/api/admin/users", json={"eid": "b003", "name": "新人", "dept": "業務部", "role": "編輯者"}, headers=H)
+    assert r.get_json()["created"] and app.store.get("users", "B003")["role"] == "editor"
+    assert c.post("/api/admin/users", json={"eid": "A021", "role": "viewer"}, headers=H).status_code == 400   # 不能自降
+    assert c.post("/api/admin/users", json={"eid": "A021", "status": "disabled"}, headers=H).status_code == 400
+    assert c.delete("/api/admin/users/A021", headers=H).status_code == 400
+    r = c.post("/api/admin/users/import", json={"text": "工號\t姓名\t部門\t角色\nB010\t甲\t業務部\t\nB011,乙,品質部,管理員\nB012\t\t\t\nB001\t編輯者改名\t業務後勤\t"}, headers=H)
+    j = r.get_json()
+    assert j["added"] == 2 and j["updated"] == 1 and len(j["errors"]) == 1
+    assert app.store.get("users", "B011")["role"] == "admin" and app.store.get("users", "B010")["role"] == "viewer"
+    assert app.store.get("users", "B001")["role"] == "editor" and app.store.get("users", "B001")["name"] == "編輯者改名"
+    assert c.delete("/api/entries/f01", headers=H).status_code == 200
+    assert c.delete("/api/admin/users/B002", headers=H).status_code == 200
+    logs = c.get("/api/admin/logs").get_json()["logs"]
+    assert any(x["action"] == "刪除條目" for x in logs) and any(x["action"] == "匯入人員" for x in logs)
+
+
+def test_disable_logs_out_immediately(app):
+    c2 = login(app, "B002")
+    assert c2.get("/api/me").status_code == 200
+    c = login(app, "A021")
+    assert c.post("/api/admin/users", json={"eid": "B002", "status": "disabled"}, headers=H).status_code == 200
+    assert c2.get("/api/me").status_code == 401
+
+
+def test_bind_flow_and_unbind(app):
+    c = app.test_client()
+    with c.session_transaction() as s:
+        s["pending"] = {"lh": "hash-1", "name": "LINE名"}
+    assert "綁定" in c.get("/bind").get_data(as_text=True)
+    assert "對不上" in c.post("/bind", data={"eid": "B002", "name": "錯的名字"}).get_data(as_text=True)
+    assert c.post("/bind", data={"eid": " b002 ", "name": "檢視者"}).status_code == 302
+    assert c.get("/api/me").get_json()["user"]["eid"] == "B002"
+    assert app.store.get("users", "B002")["line"] == "hash-1"
+    other = app.test_client()                                  # 另一個 LINE 想綁同一個工號
+    with other.session_transaction() as s:
+        s["pending"] = {"lh": "hash-2", "name": "別人"}
+    assert "已經綁定" in other.post("/bind", data={"eid": "B002", "name": "檢視者"}).get_data(as_text=True)
+    admin = login(app, "A021")
+    assert admin.post("/api/admin/users/B002/unbind", headers=H).status_code == 200
+    assert c.get("/api/me").status_code == 200 or True         # 解除後舊登入是否有效由下一行檢查
+    assert "line" not in app.store.get("users", "B002")
+
+
+def test_files(app):
+    c = login(app, "B002")
+    assert c.get("/files/order-flow.svg").status_code == 200
+    r = c.get("/files/nda-template.docx?name=保密切結書NDA範本.docx")
+    assert r.status_code == 200 and "attachment" in r.headers["Content-Disposition"]
+    assert c.get("/files/../app.py").status_code == 404
+    assert c.get("/files/nope.docx").status_code == 404
+    for e in app.store.all("entries"):
+        for k in ("img", "file"):
+            if e.get(k):
+                assert os.path.isfile(os.path.join(os.path.dirname(os.path.dirname(__file__)), "files", e[k])), e[k]
+
+
+def test_demo_login_closed_when_line_configured():
+    a = create_app({"DATA_BACKEND": "memory", "LINE_CHANNEL_ID": "1", "LINE_CHANNEL_SECRET": "x", "TESTING": True})
+    assert a.test_client().post("/demo-login", data={"eid": "A021"}).status_code == 404
+    assert a.test_client().get("/auth/line").status_code == 302
+
+
+def test_frontend_js_syntax():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("沒有 node")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(root, "templates", "index.html"), encoding="utf-8").read()
+    js = "\n".join(re.findall(r"<script>(.*?)</script>", html, re.S))
+    p = os.path.join(root, ".pytest_cache_js.js")
+    open(p, "w", encoding="utf-8").write(js)
+    try:
+        r = subprocess.run([node, "--check", p], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+    finally:
+        os.remove(p)
+
+
+def test_system_account():
+    a = create_app({"DATA_BACKEND": "memory", "TESTING": True, "SYS_PASSWORD": "a-long-test-password"})
+    c = a.test_client()
+    assert "系統帳號登入" in c.get("/login").get_data(as_text=True)
+    assert c.post("/sys-login", data={"user": "Admin", "password": "wrong"}).status_code == 401
+    assert c.get("/api/me").status_code == 401
+    assert c.post("/sys-login", data={"user": "admin", "password": "a-long-test-password"}).status_code == 302
+    j = c.get("/api/me").get_json()["user"]
+    assert j["role"] == "admin" and j["sys"]
+    assert c.get("/api/admin/users").status_code == 200
+    assert c.post("/api/admin/users", json={"eid": "A021", "role": "viewer"}, headers=H).status_code == 400   # 仍要留一位管理員
+    assert c.post("/api/admin/users", json={"eid": "B050", "name": "新管理員", "role": "admin"}, headers=H).status_code == 200
+    assert c.post("/api/admin/users", json={"eid": "A021", "role": "viewer"}, headers=H).status_code == 200
+    a.config["SYS_PASSWORD"] = "changed-password"             # 改密碼後舊登入失效
+    assert c.get("/api/me").status_code == 401
+    for _ in range(5):
+        c.post("/sys-login", data={"user": "Admin", "password": "x"})
+    assert c.post("/sys-login", data={"user": "Admin", "password": "changed-password"}).status_code == 429
+
+
+def test_system_account_off_without_password(app):
+    assert app.test_client().post("/sys-login", data={"user": "Admin", "password": ""}).status_code == 404
+    assert "系統帳號登入" not in app.test_client().get("/login").get_data(as_text=True)

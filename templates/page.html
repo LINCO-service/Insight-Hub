@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ app_name }}</title>
+<style>
+:root{--bg:#f1f4f3;--surface:#fff;--ink:#14221e;--muted:#5a6a65;--line:#d6dedb;--accent:#0d6b5a;--danger:#b3261e;--pending:#9a5b00;--pending-soft:#fdf1d8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:16px;line-height:1.7}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:28px;width:min(420px,100%);display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;margin:0}
+.ver{font-size:12px;border:1px solid var(--pending);color:var(--pending);background:var(--pending-soft);border-radius:4px;padding:1px 8px;margin-left:8px;font-weight:400;vertical-align:middle}
+p{margin:0;color:var(--muted)}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+.btn{display:block;text-align:center;font:inherit;font-weight:700;padding:12px;border-radius:6px;border:0;background:var(--accent);color:#fff;cursor:pointer;text-decoration:none}
+.btn.line{background:#06c755}
+.err{color:var(--danger);font-size:14px}
+a.back{color:var(--accent);font-size:14px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="card">
+{% if mode == "login" %}
+  <h1>{{ app_name }}{% if channel != "prod" %}<span class="ver">測試版 {{ version }}</span>{% endif %}</h1>
+  <p>百鮮內部知識庫。請用 LINE 登入，第一次登入需要以工號與姓名綁定。</p>
+  {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+  {% if line_ready %}
+    <a class="btn line" href="/auth/line">用 LINE 登入</a>
+  {% elif demo %}
+    <p>本機示範模式（沒有設定 LINE）：輸入人員名單裡的工號直接進入。</p>
+    <form method="post" action="/demo-login" style="display:flex;flex-direction:column;gap:12px">
+      <label>工號<input id="eid" name="eid" autocomplete="off" required></label>
+      <button class="btn" type="submit">進入</button>
+    </form>
+  {% else %}
+    <div class="err">LINE 登入尚未設定，請管理員依部署說明完成設定。</div>
+  {% endif %}
+  {% if sys_ready %}
+  <details{% if sys_open %} open{% endif %}>
+    <summary style="cursor:pointer;color:var(--muted);font-size:14px">系統帳號登入（管理者）</summary>
+    <form method="post" action="/sys-login" style="display:flex;flex-direction:column;gap:12px;margin-top:10px">
+      <label>帳號<input id="user" name="user" autocomplete="username" required></label>
+      <label>密碼<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn" type="submit">登入</button>
+    </form>
+  </details>
+  {% endif %}
+{% elif mode == "bind" %}
+  <h1>第一次登入：綁定工號</h1>
+  <p>LINE 名稱：{{ line_name or "（未提供）" }}。請輸入您的工號與姓名，需與人員名單相同。</p>
+  {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/bind" style="display:flex;flex-direction:column;gap:12px">
+    <label>工號<input id="eid" name="eid" autocomplete="off" required></label>
+    <label>姓名<input id="name" name="name" autocomplete="off" required></label>
+    <button class="btn" type="submit">綁定並進入</button>
+  </form>
+  <a class="back" href="/logout">改用其他 LINE 帳號</a>
+{% else %}
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  <a class="btn" href="/">回首頁</a>
+{% endif %}
+</main>
+</body>
+</html>

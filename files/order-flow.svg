@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="770" viewBox="0 0 1600 770" role="img" aria-label="從詢問到出貨的流程：客戶詢問後由業務收集需求並判斷類型；常規品走報價、建檔、下單付款、出貨；代工開發走建立合作基礎、樣品需求、打樣寄樣、客戶回饋、正式報價、合約簽核、下單付訂金、生產品檢、出貨與尾款">
+<style>
+text{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.lane-a{fill:#EFF2EE}.lane-b{fill:#F8F9F6}.lane-t{fill:#66706A;font-size:13px;font-weight:700;letter-spacing:.12em}
+.node{fill:#fff;stroke:#1E2420;stroke-width:1.2}.node.key{fill:#E1EDE5;stroke:#1F4634;stroke-width:1.6}
+.node.opt{fill:#F8EBCF;stroke:#8F5A00;stroke-width:1.2;stroke-dasharray:5 3}
+.t1{fill:#1E2420;font-size:13.5px;font-weight:700}.t2{fill:#66706A;font-size:11.5px}
+.sec{fill:#1F4634;font-size:15px;font-weight:700}.sec2{fill:#66706A;font-size:12px}
+.ed{stroke:#1E2420;stroke-width:1.3;fill:none}.ed.opt{stroke:#8F5A00;stroke-dasharray:5 3;stroke-width:1.4}
+.ed.loop{stroke:#A8352A;stroke-width:1.6}.arr{fill:#1E2420}.arr-w{fill:#8F5A00}.arr-b{fill:#A8352A}
+.lb{fill:#66706A;font-size:11.5px}.lb.b{fill:#A8352A;font-weight:700}.lb.k{fill:#1F4634;font-weight:700}
+</style>
+<rect x="0" y="0" width="1600" height="770" fill="#fff"/>
+<defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arr"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arr-w"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arr-b"/></marker></defs>
+<rect x="0" y="310" width="1600" height="110" class="lane-a"/>
+<text x="22" y="365" class="lane-t" text-anchor="middle" transform="rotate(-90 22 365)">客戶</text>
+<rect x="0" y="420" width="1600" height="110" class="lane-b"/>
+<text x="22" y="475" class="lane-t" text-anchor="middle" transform="rotate(-90 22 475)">業務</text>
+<rect x="0" y="530" width="1600" height="110" class="lane-a"/>
+<text x="22" y="585" class="lane-t" text-anchor="middle" transform="rotate(-90 22 585)">研發</text>
+<rect x="0" y="640" width="1600" height="110" class="lane-b"/>
+<text x="22" y="695" class="lane-t" text-anchor="middle" transform="rotate(-90 22 695)">廠務／品質</text>
+<rect x="50" y="34.0" width="150" height="72" rx="6" class="node "/>
+<text x="125.0" y="66" text-anchor="middle" class="t1">客戶詢問</text>
+<text x="125.0" y="85" text-anchor="middle" class="t2">電話、LINE、Email、展會</text>
+<rect x="220" y="34.0" width="150" height="72" rx="6" class="node key"/>
+<text x="295.0" y="58" text-anchor="middle" class="t1">收集需求</text>
+<text x="295.0" y="76" text-anchor="middle" class="t2">用途、數量、包裝</text>
+<text x="295.0" y="92" text-anchor="middle" class="t2">上市時間、特殊需求</text>
+<rect x="390" y="34.0" width="150" height="72" rx="6" class="node key"/>
+<text x="465.0" y="58" text-anchor="middle" class="t1">判斷客戶類型</text>
+<text x="465.0" y="76" text-anchor="middle" class="t2">常規品／代工開發</text>
+<text x="465.0" y="92" text-anchor="middle" class="t2">／重點客戶</text>
+<rect x="560" y="34.0" width="150" height="72" rx="6" class="node opt"/>
+<text x="635.0" y="58" text-anchor="middle" class="t1">重點客戶</text>
+<text x="635.0" y="76" text-anchor="middle" class="t2">連鎖餐飲、大型品牌</text>
+<text x="635.0" y="92" text-anchor="middle" class="t2">先內部討論再提案</text>
+<path d="M200,70 H220" class="ed" marker-end="url(#m1)"/>
+<path d="M370,70 H390" class="ed" marker-end="url(#m1)"/>
+<path d="M540,70 H560" class="ed opt" marker-end="url(#m2)"/>
+<text x="375" y="194" class="sec" text-anchor="end">A　常規品買賣</text>
+<text x="375" y="214" class="sec2" text-anchor="end">業務一課為主</text>
+<rect x="390" y="164.0" width="150" height="72" rx="6" class="node key"/>
+<text x="465.0" y="196" text-anchor="middle" class="t1">報價</text>
+<text x="465.0" y="215" text-anchor="middle" class="t2">依各通路牌價</text>
+<rect x="560" y="164.0" width="150" height="72" rx="6" class="node key"/>
+<text x="635.0" y="196" text-anchor="middle" class="t1">新客戶建檔</text>
+<text x="635.0" y="215" text-anchor="middle" class="t2">填客戶基本資料表</text>
+<rect x="730" y="164.0" width="150" height="72" rx="6" class="node key"/>
+<text x="805.0" y="188" text-anchor="middle" class="t1">下單、付款</text>
+<text x="805.0" y="206" text-anchor="middle" class="t2">首次先匯款或貨到收現</text>
+<text x="805.0" y="222" text-anchor="middle" class="t2">滿 5,000 元免運</text>
+<rect x="900" y="164.0" width="150" height="72" rx="6" class="node key"/>
+<text x="975.0" y="188" text-anchor="middle" class="t1">出貨</text>
+<text x="975.0" y="206" text-anchor="middle" class="t2">依庫存出貨</text>
+<text x="975.0" y="222" text-anchor="middle" class="t2">不足約 2 週內補足</text>
+<path d="M465.0,106.0 V164.0" class="ed" marker-end="url(#m1)"/>
+<text x="473.0" y="124.0" class="lb k" text-anchor="start">買常規品</text>
+<path d="M540,200 H560" class="ed" marker-end="url(#m1)"/>
+<path d="M710,200 H730" class="ed" marker-end="url(#m1)"/>
+<path d="M880,200 H900" class="ed" marker-end="url(#m1)"/>
+<path d="M465.0,132.0 H125.0 V439.0" class="ed" marker-end="url(#m1)"/>
+<text x="133.0" y="150.0" class="lb k" text-anchor="start">代工、開發</text>
+<text x="150" y="300" class="sec" text-anchor="start">B　代工、開發（OEM／ODM）</text>
+<text x="400" y="300" class="sec2" text-anchor="start">業務二課為主</text>
+<rect x="50" y="439.0" width="150" height="72" rx="6" class="node "/>
+<text x="125.0" y="463" text-anchor="middle" class="t1">建立合作基礎</text>
+<text x="125.0" y="481" text-anchor="middle" class="t2">新客戶填客戶資料表</text>
+<text x="125.0" y="497" text-anchor="middle" class="t2">需要時簽保密協議</text>
+<rect x="220" y="439.0" width="150" height="72" rx="6" class="node key"/>
+<text x="295.0" y="463" text-anchor="middle" class="t1">建立樣品需求</text>
+<text x="295.0" y="481" text-anchor="middle" class="t2">樣品開發追蹤系統</text>
+<text x="295.0" y="497" text-anchor="middle" class="t2">確認打樣費</text>
+<rect x="390" y="549.0" width="150" height="72" rx="6" class="node key"/>
+<text x="465.0" y="581" text-anchor="middle" class="t1">打樣、寄樣</text>
+<text x="465.0" y="600" text-anchor="middle" class="t2">一般 7–14 天</text>
+<rect x="560" y="329.0" width="150" height="72" rx="6" class="node "/>
+<text x="635.0" y="353" text-anchor="middle" class="t1">試吃回饋</text>
+<text x="635.0" y="371" text-anchor="middle" class="t2">定案／需調整</text>
+<text x="635.0" y="387" text-anchor="middle" class="t2">／暫無需求</text>
+<rect x="730" y="439.0" width="150" height="72" rx="6" class="node key"/>
+<text x="805.0" y="463" text-anchor="middle" class="t1">正式報價</text>
+<text x="805.0" y="481" text-anchor="middle" class="t2">配方定案、規格與</text>
+<text x="805.0" y="497" text-anchor="middle" class="t2">出貨條件確認後</text>
+<rect x="900" y="439.0" width="150" height="72" rx="6" class="node opt"/>
+<text x="975.0" y="463" text-anchor="middle" class="t1">合約簽核</text>
+<text x="975.0" y="481" text-anchor="middle" class="t2">客戶要求簽約時</text>
+<text x="975.0" y="497" text-anchor="middle" class="t2">各部門審核、副總簽核</text>
+<rect x="1070" y="329.0" width="150" height="72" rx="6" class="node "/>
+<text x="1145.0" y="361" text-anchor="middle" class="t1">下單、付訂金</text>
+<text x="1145.0" y="380" text-anchor="middle" class="t2">客製訂單訂金 50%</text>
+<rect x="1240" y="659.0" width="150" height="72" rx="6" class="node key"/>
+<text x="1315.0" y="683" text-anchor="middle" class="t1">排程、生產、品檢</text>
+<text x="1315.0" y="701" text-anchor="middle" class="t2">收到訂單後</text>
+<text x="1315.0" y="717" text-anchor="middle" class="t2">4～6 週內出貨</text>
+<rect x="1410" y="439.0" width="150" height="72" rx="6" class="node key"/>
+<text x="1485.0" y="463" text-anchor="middle" class="t1">出貨、文件、尾款</text>
+<text x="1485.0" y="481" text-anchor="middle" class="t2">尾款於出貨後</text>
+<text x="1485.0" y="497" text-anchor="middle" class="t2">7 天內到帳</text>
+<path d="M200,475 H220" class="ed" marker-end="url(#m1)"/>
+<path d="M370,475 H380 V585 H390" class="ed" marker-end="url(#m1)"/>
+<path d="M540,573 H550 V365 H560" class="ed" marker-end="url(#m1)"/>
+<path d="M710,365 H720 V475 H730" class="ed" marker-end="url(#m1)"/>
+<text x="726" y="423" class="lb k" text-anchor="start">配方定案</text>
+<path d="M880,475 H900" class="ed" marker-end="url(#m1)"/>
+<path d="M1050,475 H1060 V365 H1070" class="ed" marker-end="url(#m1)"/>
+<path d="M1220,365 H1230 V695 H1240" class="ed" marker-end="url(#m1)"/>
+<path d="M1390,695 H1400 V475 H1410" class="ed" marker-end="url(#m1)"/>
+<path d="M635.0,401.0 V597 H540" class="ed loop" marker-end="url(#m3)"/>
+<text x="627.0" y="479" class="lb b" text-anchor="end">需調整</text>
+<text x="627.0" y="495" class="lb b" text-anchor="end">重新打樣</text>
+</svg>
