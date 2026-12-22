@@ -95,6 +95,9 @@ select.mini{padding:3px 6px;border:1px solid var(--line);border-radius:6px;backg
 .tbl th[data-d="-1"]::after{content:" ▼";font-size:10px}
 .ans .tbl td:first-child{white-space:nowrap;color:var(--muted)}
 .tbl tr:last-child td{border-bottom:0}
+.tbl .c-spec{width:26%;min-width:12em;white-space:nowrap}
+.tbl .c-price{width:18%;min-width:8em;white-space:nowrap}
+.tbl .c-note{width:17%;min-width:9em;font-size:13px}
 .tbl .chip{display:inline-block}
 .pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:14px}
@@ -253,6 +256,16 @@ function colorCats(tb){
     td.textContent="";var c=el("span","chip",t);c.style.setProperty("--h",String((seen[t]*137+150)%360));td.appendChild(c);
   }
 }
+/* 欄寬：規格、牌價給寬一點且不換行，備註窄一點（內容可換行） */
+function colWidths(tb){
+  if(!tb.rows.length)return;
+  var hs=tb.rows[0].cells;
+  for(var c=0;c<hs.length;c++){
+    var t=hs[c].textContent.trim(),cls=/規格/.test(t)?"c-spec":/牌價|單價|價格/.test(t)?"c-price":/備註/.test(t)?"c-note":"";
+    if(!cls)continue;
+    for(var r=0;r<tb.rows.length;r++)if(tb.rows[r].cells[c])tb.rows[r].cells[c].classList.add(cls);
+  }
+}
 function sortable(tb){
   var ths=tb.rows.length?tb.rows[0].cells:[];
   for(var c=0;c<ths.length;c++)(function(c){
@@ -280,7 +293,7 @@ function renderAns(t){
         }
         i++;
       }
-      i--;colorCats(tb);sortable(tb);var tw=el("div","tw");tw.appendChild(tb);box.appendChild(tw);continue;
+      i--;colWidths(tb);colorCats(tb);sortable(tb);var tw=el("div","tw");tw.appendChild(tb);box.appendChild(tw);continue;
     }
     var s=lines[i],m1=/^【(.+)】$/.exec(s),m2=/^・([^：]{1,5})：(.*)$/.exec(s),d;
     if(m1){d=el("div","sec",m1[1])}
