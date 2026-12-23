@@ -248,3 +248,8 @@ def test_nda_two_files(app):
     a2 = login(app, "B001")
     body = {"cat": old["cat"], "title": old["title"], "answer": old["answer"], "tags": old["tags"]}
     assert "files" not in a2.put("/api/entries/d01", json=body, headers=H).get_json()["entry"]
+
+
+def test_nda_note_migrated(app):
+    n = app.store.get("entries", "d01")["note"]
+    assert "中文版、英文版兩個檔" in n and "共 4 處底線" not in n

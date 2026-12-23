@@ -45,3 +45,4 @@
 - v1.2（2026-12-22）每個條目顯示最後編修日期與編修人，並保留每次編修的日期記錄（條目的 `edits`，最多 50 筆；`createdAt`／`createdBy`）
 - 2026-12-22 Angie 說「上線」：v1.2 成為第一個正式版
 - v1.3（2026-12-23）打樣流程的流程圖只顯示預覽，點一下展開全版圖（`PREVIEW_IMGS`；其他流程圖維持原樣，她說要才加）
+- v1.4（2026-12-23）條目可掛多個附件（`files:[{file,name}]`，沒有時退回單一 `file`／`fileName`；編輯條目時保留）；NDA 範本拆成 `nda-template-zh.docx`、`nda-template-en.docx`（由原本中英對照的檔拆開，內容未改），`migrate()` 啟動時替 d01 補上並改兩句說明。舊的 `nda-template.docx` 要留著：正式版 v1.2 還在用單一 `file`

@@ -613,6 +613,15 @@ def create_app(test_config=None):
                           {"file": "nda-template-en.docx", "name": "NDA Template (English).docx"}]
             store.put("entries", "d01", e)
             print("migrated d01 files")
+        if e:                                    # 說明文字跟著改（只換這兩句原文，已被改寫過就不動）
+            note = e.get("note") or ""
+            for old, new in (("範本為中英文對照的「保密切結書」", "範本為「保密切結書」，分中文版、英文版兩個檔"),
+                             ("1. 下載範本，填入客戶公司中英文名稱（共 4 處底線）", "1. 下載需要的語言版本，填入客戶公司名稱（每個檔 2 處底線）")):
+                note = note.replace(old, new)
+            if note != (e.get("note") or ""):
+                e["note"] = note
+                store.put("entries", "d01", e)
+                print("migrated d01 note")
 
     try:
         seed()
