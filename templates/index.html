@@ -376,9 +376,13 @@ function renderItem(r){
       fw.addEventListener("click",open);fw.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open()}});
     }else{if(+r.imgw>0)im.style.minWidth=Math.min(2400,+r.imgw)+"px";fw.appendChild(im)}
     it.appendChild(fw)}
-  if(r.file&&/^[\w-]+\.(docx|xlsx|pdf)$/.test(r.file)){
-    var fb=el("div","filebox"),fn=r.fileName||r.file,a=el("a","btn","下載附件："+fn);
-    a.href="/files/"+r.file+"?name="+encodeURIComponent(fn);fb.appendChild(a);it.appendChild(fb);
+  /* 附件：有 files（多個檔）就用它，否則用舊的單一 file */
+  var fl=(r.files&&r.files.length)?r.files:(r.file?[{file:r.file,name:r.fileName||r.file}]:[]);
+  fl=fl.filter(function(f){return f&&/^[\w-]+\.(docx|xlsx|pdf)$/.test(f.file||"")});
+  if(fl.length){
+    var fb=el("div","filebox");
+    fl.forEach(function(f){var fn=f.name||f.file,a=el("a","btn","下載："+fn);a.href="/files/"+f.file+"?name="+encodeURIComponent(fn);fb.appendChild(a)});
+    it.appendChild(fb);
   }
   var mn=myNotes[r.id];
   if(mn){var mb=el("div");mb.appendChild(el("div","lab","我的備註"));var md=el("div","mine");linkify(md,mn.text);mb.appendChild(md);it.appendChild(mb)}

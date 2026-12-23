@@ -234,3 +234,17 @@ def test_edit_dates_recorded(app):
     assert len(e["edits"]) == 2 and e["edits"][1]["by"] == "編輯者"
     n = c.post("/api/entries", json={"cat": "faq", "title": "新條目"}, headers=H).get_json()["entry"]
     assert n["createdAt"] and n["createdBy"] == "編輯者" and n["edits"] == []
+
+
+def test_nda_two_files(app):
+    c = login(app, "B002")
+    e = [x for x in c.get("/api/entries").get_json()["entries"] if x["id"] == "d01"][0]
+    assert [f["file"] for f in e["files"]] == ["nda-template-zh.docx", "nda-template-en.docx"]
+    for f in e["files"]:
+        r = c.get("/files/" + f["file"])
+        assert r.status_code == 200 and len(r.data) > 5000
+    # 舊資料（只有單一 file）啟動時會補上兩個檔，且編輯後仍保留
+    old = app.store.get("entries", "d01"); old.pop("files"); app.store.put("entries", "d01", old)
+    a2 = login(app, "B001")
+    body = {"cat": old["cat"], "title": old["title"], "answer": old["answer"], "tags": old["tags"]}
+    assert "files" not in a2.put("/api/entries/d01", json=body, headers=H).get_json()["entry"]

@@ -20,7 +20,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 
 from store import make_store
 
-VERSION = "v1.3"
+VERSION = "v1.4"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -605,8 +605,18 @@ def create_app(test_config=None):
                                          "role": "admin", "status": "active"})
             print("seeded admin:", app.config["ADMIN_IDS"])
 
+    def migrate():
+        """一次性資料補正（只補缺的欄位，不覆蓋已編修的內容）。"""
+        e = store.get("entries", "d01")          # v1.4：NDA 範本拆成中文版、英文版兩個檔
+        if e and e.get("file") == "nda-template.docx" and not e.get("files"):
+            e["files"] = [{"file": "nda-template-zh.docx", "name": "保密切結書NDA範本（中文版）.docx"},
+                          {"file": "nda-template-en.docx", "name": "NDA Template (English).docx"}]
+            store.put("entries", "d01", e)
+            print("migrated d01 files")
+
     try:
         seed()
+        migrate()
     except Exception as e:
         print("seed failed:", type(e).__name__, e)
         if not prod:
