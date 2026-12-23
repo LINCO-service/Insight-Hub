@@ -239,7 +239,9 @@ def init(app, store, now_iso, log_as, need):
         x.update(aiHash=token_hash(tok), aiAt=now_iso(), aiLast="")
         store.put("users", u["id"], x)
         log_as(u, "產生 AI 連線網址", u["id"], "舊的網址同時失效")
-        return jsonify(url="%s/mcp/%s" % (base(), tok), **ai_state(store.get("users", u["id"])))
+        host = request.host                        # 連線網址跟著目前開的網站（測試網址產生的就連測試版，方便上線前試）
+        here = ("http://" if host.startswith(("localhost", "127.0.0.1")) else "https://") + host
+        return jsonify(url="%s/mcp/%s" % (here, tok), **ai_state(store.get("users", u["id"])))
 
     @app.delete("/api/ai/token")
     @need("viewer")
