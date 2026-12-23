@@ -21,7 +21,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 from store import make_store
 from twdata import AREA_CODES, AREA_OF, OVERSEAS, TW
 
-VERSION = "v1.7"
+VERSION = "v1.8"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -721,6 +721,24 @@ def create_app(test_config=None):
         store.put("forms", fid, x)
         log("客戶資料表標為已建檔" if x["status"] == "done" else "客戶資料表改回未建檔", fid, x.get("name", ""))
         return jsonify(form=form_out(store.get("forms", fid)))
+
+    @app.get("/api/forms/<fid>/pdf")
+    @need("editor")
+    def form_pdf(u, fid):
+        """一位客戶一個 PDF 檔。"""
+        x = store.get("forms", fid)
+        if not x:
+            abort(404, "找不到這筆資料")
+        import formpdf
+        pdf = formpdf.build(x)
+        if pdf is None:
+            abort(503, "伺服器缺少中文字型，暫時無法產生 PDF，請先用「列印」")
+        log("下載客戶資料表 PDF", fid, x.get("name", ""))
+        fname = re.sub(r'[\\/:*?"<>|\r\n]', "", "客戶基本資料表_%s_%s.pdf" % (x.get("name", ""), fid))[:120]
+        resp = app.response_class(pdf, mimetype="application/pdf")
+        from urllib.parse import quote
+        resp.headers["Content-Disposition"] = "attachment; filename*=UTF-8\'\'" + quote(fname)
+        return resp
 
     @app.delete("/api/forms/<fid>")
     @need("admin")

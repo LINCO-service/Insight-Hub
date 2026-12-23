@@ -346,3 +346,22 @@ def test_periodic_review(app):
     assert j["reviewMonths"] == 6 and j["reviewedAt"]
     body.pop("reviewMonths")
     assert e.put("/api/entries/s13", json=dict(body, title="x"), headers=H).get_json()["entry"]["reviewMonths"] == 3
+
+
+def test_customer_form_pdf(app):
+    import formpdf
+    if not formpdf.font_name():
+        pytest.skip("這台機器沒有中文字型")
+    app.store.put("forms", "CF261223-TEST", {"name": "測試食品行", "taxId": "無", "category": "餐飲", "catDetail": "0 間店",
+                                             "tel": "02-2600-0000", "regAddr": "新北市林口區測試路 1 號", "closeDay": "25",
+                                             "payDay": "10", "bankAcct": "測試銀行 000", "c1Name": "王小明",
+                                             "c1Mobile": "0900-000-000", "remark": "第一行\n第二行 <b>&", "at": "2026-12-23 10:00:00",
+                                             "status": "new"})
+    assert app.test_client().get("/api/forms/CF261223-TEST/pdf").status_code == 401
+    assert login(app, "B002").get("/api/forms/CF261223-TEST/pdf").status_code == 403
+    e = login(app, "B001")
+    r = e.get("/api/forms/CF261223-TEST/pdf")
+    assert r.status_code == 200 and r.data[:4] == b"%PDF" and len(r.data) > 5000
+    assert "attachment" in r.headers["Content-Disposition"] and ".pdf" in r.headers["Content-Disposition"]
+    assert e.get("/api/forms/NOPE/pdf").status_code == 404
+    open("/tmp/cf_test.pdf", "wb").write(r.data)
