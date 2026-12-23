@@ -263,6 +263,9 @@ def test_public_dm_and_entry(app):
         assert r.status_code == 200 and r.data[:4] == b"%PDF" and r.mimetype == "application/pdf"
         assert "inline" in r.headers["Content-Disposition"]
         assert "attachment" in c.get("/dl/" + name + "?dl=1").headers["Content-Disposition"]
+        th = c.get("/dl/thumb/" + name[:-4] + ".jpg")
+        assert th.status_code == 200 and th.mimetype == "image/jpeg" and len(th.data) > 3000
+    assert c.get("/dl/thumb/nope.jpg").status_code == 404
     assert c.get("/dl/nda-template-zh.docx").status_code == 404       # 內部檔案不能從公開網址拿
     assert c.get("/dl/..%2Fcustomer-form.docx").status_code == 404
     assert c.get("/files/nda-template-zh.docx").status_code == 401

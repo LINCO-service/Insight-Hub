@@ -21,7 +21,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 from store import make_store
 from twdata import AREA_CODES, AREA_OF, OVERSEAS, TW
 
-VERSION = "v1.6"
+VERSION = "v1.7"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -72,7 +72,7 @@ DM_ENTRY = {
               "・公司型錄：公司型錄（中英文，23 頁）— 國際認證、ODM／OEM 客製服務、包裝型式、廠房設備、各系列產品\n"
               "・產品型錄：常規產品型錄（2 頁）— 湯頭、素食、辛香料調味、御膳系列的品項與包裝規格\n"
               "・東南亞：東南亞香料系列 DM（1 頁）— 泰式辣椒、薑黃粉、咖哩粉、南薑片等，規格旁留有報價欄",
-    "note": "按「複製客戶下載網址」可把網址貼到 LINE 或 Email 給客戶。這些檔案是公開的，拿到網址的人都能開啟。\n"
+    "note": "點小圖後按「複製網址給客戶」，可把網址貼到 LINE 或 Email 給客戶。這些檔案是公開的，拿到網址的人都能開啟。\n"
             "報價仍依牌價與主管核定，DM 上的報價欄填寫前請先確認。",
     "tags": ["DM", "型錄", "公司簡介", "產品型錄", "下載", "PDF", "東南亞", "EDM"],
     "files": [{"file": k, "name": v, "public": True} for k, v in PUBLIC_FILES.items()],
@@ -555,6 +555,14 @@ def create_app(test_config=None):
                                    download_name=PUBLIC_FILES[name])
         return resp
 
+    @app.get("/dl/thumb/<name>")
+    def public_thumb(name):
+        """公開 DM 的第一頁縮圖（給智庫裡的小圖預覽用）。"""
+        base = name[:-4] if name.endswith(".jpg") else ""
+        if base + ".pdf" not in PUBLIC_FILES or not os.path.isfile(os.path.join(PUBLIC_DIR, "thumbs", name)):
+            abort(404, "找不到檔案")
+        return send_from_directory(os.path.join(PUBLIC_DIR, "thumbs"), name, max_age=3600)
+
     form_hits = {}
 
     def cf_page(values=None, errors=None, done=None, code=200):
@@ -864,6 +872,11 @@ def create_app(test_config=None):
         if not store.get("entries", "d03"):      # v1.5：DM／型錄下載（公開網址可傳給客戶）
             store.put("entries", "d03", dict(DM_ENTRY, updatedAt=now_iso(), updatedBy="系統", createdAt=now_iso(), edits=[]))
             print("migrated d03")
+        dm = store.get("entries", "d03")         # v1.7：DM 改小圖預覽，說明文字的按鈕名稱跟著改
+        if dm and "按「複製客戶下載網址」可把網址貼到 LINE 或 Email 給客戶。" in (dm.get("note") or ""):
+            dm["note"] = dm["note"].replace("按「複製客戶下載網址」可把網址貼到 LINE 或 Email 給客戶。", "點小圖後按「複製網址給客戶」，可把網址貼到 LINE 或 Email 給客戶。")
+            store.put("entries", "d03", dm)
+            print("migrated d03 note")
         c = store.get("entries", "d02")          # v1.5：客戶基本資料表多一個線上填寫的網址
         if c and not c.get("links"):
             c["links"] = [{"url": "/form/customer", "label": "線上填寫客戶基本資料表"}]
