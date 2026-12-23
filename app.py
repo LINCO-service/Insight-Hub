@@ -21,7 +21,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 from store import make_store
 from twdata import AREA_CODES, AREA_OF, OVERSEAS, TW
 
-VERSION = "v1.8"
+VERSION = "v1.9"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -699,6 +699,14 @@ def create_app(test_config=None):
         o.update(id=x["id"], at=x.get("at", ""), status=x.get("status") or "new", custNo=x.get("custNo", ""),
                  doneBy=x.get("doneBy", ""), doneAt=x.get("doneAt", ""))
         return o
+
+    @app.get("/api/forms/names")
+    @need("viewer")
+    def forms_names(u):
+        """給所有登入的人查：哪些客戶已經填過資料表（只有名稱、統編、業務窗口、日期、是否建檔），避免多位業務重複接觸同一個客戶。"""
+        rows = [{"name": x.get("name", ""), "taxId": x.get("taxId", ""), "sales": x.get("sales", ""),
+                 "date": (x.get("at") or "")[:10], "status": x.get("status") or "new"} for x in store.all("forms")]
+        return jsonify(forms=sorted(rows, key=lambda x: x["date"], reverse=True))
 
     @app.get("/api/forms")
     @need("editor")

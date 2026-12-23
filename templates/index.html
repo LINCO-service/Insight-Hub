@@ -172,8 +172,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="wrap one">
     <main>
       <div class="panel"><h2>客戶資料表（客戶線上填寫）</h2>
-        <p>客戶從「線上填寫」網址送出的客戶基本資料表。請在 NetSuite 建立客戶資料後，按「查看」標為已建檔。</p>
+        <p id="formIntro"></p>
         <div class="frow" id="formLink"></div></div>
+      <div class="frow" style="margin:10px 0"><input id="formQ" type="search" placeholder="搜尋客戶名稱或統一編號" aria-label="搜尋客戶名稱或統一編號" style="flex:1 1 260px;max-width:420px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)"></div>
       <div class="tabs" id="formTabs"></div>
       <p class="status" id="fStatus" role="status"></p>
       <div id="formBody"></div>
@@ -781,24 +782,43 @@ function loadSugs(){return api("GET","/api/admin/sugs").then(function(j){sugs=j.
 function loadNotes(){return api("GET","/api/admin/notes").then(function(j){allNotes=j.notes;if(view==="admin"&&atab==="notes")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
 /* ---------------- 客戶資料表（線上填寫的結果） ---------------- */
 function fSt(t,err){var s=$("fStatus");s.textContent=t||"";s.className="status"+(err?" err":"")}
-function loadForms(){return api("GET","/api/forms").then(function(j){forms=j.forms;formFields=j.fields;
+function loadForms(){
+  if(!can("editor"))return api("GET","/api/forms/names").then(function(j){forms=j.forms;if(view==="forms")drawForms()}).catch(function(e){fSt(e.message,true)});
+  return api("GET","/api/forms").then(function(j){forms=j.forms;formFields=j.fields;
   newForms=forms.filter(function(x){return x.status!=="done"}).length;renderWho();if(view==="forms")drawForms()}).catch(function(e){fSt(e.message,true)})}
+/* 同一個統編（不含「無」）或同名出現兩筆以上＝可能重複 */
+function dupSet(list){var c={},d={};list.forEach(function(x){[x.taxId&&x.taxId!=="無"?"t:"+x.taxId:"","n:"+String(x.name||"").replace(/\s/g,"")].forEach(function(k){if(k&&k!=="n:"){c[k]=(c[k]||0)+1}})});
+  Object.keys(c).forEach(function(k){if(c[k]>1)d[k]=1});return d}
+function isDup(x,d){return !!((x.taxId&&x.taxId!=="無"&&d["t:"+x.taxId])||d["n:"+String(x.name||"").replace(/\s/g,"")])}
+$("formQ").addEventListener("input",function(){drawForms()});
 function drawForms(){
   var fl=$("formLink");fl.textContent="";
   var a=el("a","btn","開啟線上填寫頁");a.href="/form/customer";a.target="_blank";a.rel="noopener";fl.appendChild(a);
   fl.appendChild(copyBtn("複製網址給客戶",pubBase+"/form/customer"));
-  var open=forms.filter(function(x){return x.status!=="done"}),tabs=$("formTabs");tabs.textContent="";
-  [[false,"未建檔（"+open.length+"）"],[true,"全部（"+forms.length+"）"]].forEach(function(p){
+  var full=can("editor"),q=$("formQ").value.trim().toLowerCase(),dups=dupSet(forms);
+  $("formIntro").textContent=full?"客戶從「線上填寫」網址送出的客戶基本資料表。請在 NetSuite 建立客戶資料後，按「查看」標為已建檔。":"已經填過客戶基本資料表的客戶。接觸新客戶前先查一下名稱或統編，避免和其他業務重複；詳細資料請洽業務助理。";
+  var shown=forms.filter(function(x){return !q||(String(x.name)+" "+String(x.taxId)).toLowerCase().indexOf(q)>=0});
+  function dupNode(x){var d=el("span","",x.name);if(isDup(x,dups)){d.appendChild(document.createTextNode(" "));d.appendChild(el("span","pill","可能重複"))}return d}
+  if(!full){
+    $("formTabs").textContent="";
+    dataTable("formnames",$("formBody"),[
+      {label:"客戶名稱",text:function(x){return x.name},node:dupNode},{label:"統一編號",text:function(x){return x.taxId}},
+      {label:"百鮮業務",text:function(x){return x.sales}},{label:"填寫日期",text:function(x){return x.date}},
+      {label:"狀態",text:function(x){return x.status==="done"?"已建檔":"未建檔"}}],shown);
+    return;
+  }
+  var open=shown.filter(function(x){return x.status!=="done"}),tabs=$("formTabs");tabs.textContent="";
+  [[false,"未建檔（"+open.length+"）"],[true,"全部（"+shown.length+"）"]].forEach(function(p){
     var b=btn(p[1],"small",function(){formAll=p[0];drawForms()});b.setAttribute("aria-pressed",formAll===p[0]?"true":"false");tabs.appendChild(b)});
   dataTable("forms",$("formBody"),[
     {label:"送出時間",text:function(x){return x.at}},{label:"編號",text:function(x){return x.id}},
-    {label:"客戶名稱",text:function(x){return x.name}},
+    {label:"客戶名稱",text:function(x){return x.name},node:dupNode},
     {label:"分類",text:function(x){return x.category+(x.catDetail?"｜"+x.catDetail:"")}},
     {label:"統一編號",text:function(x){return x.taxId}},{label:"聯絡人",text:function(x){return x.c1Name}},
     {label:"電話／手機",text:function(x){return [x.c1Tel,x.c1Mobile].filter(Boolean).join("　")}},{label:"百鮮業務",text:function(x){return x.sales}},
     {label:"狀態",text:function(x){return x.status==="done"?"已建檔"+(x.custNo?"　"+x.custNo:""):"未建檔"}},
     {label:"操作",nosort:true,text:function(){return ""},node:function(x){return btn("查看","small",function(){openFormRow(x)})}}
-  ],formAll?forms:open);
+  ],formAll?shown:open);
 }
 function formPairs(x){
   var ps=[["送出編號",x.id],["送出時間",x.at]];
@@ -860,7 +880,7 @@ function renderWho(){
     if(!preview){var b=btn(view==="admin"?"回到智庫":"管理","small",function(){show(view==="admin"?"kb":"admin")});
       if(view!=="admin"&&openSugs>0)b.appendChild(el("span","dot",String(openSugs)));w.appendChild(b)}
   }
-  if(RANK[role()]>=2){var fb2=btn(view==="forms"?"回到智庫":"客戶資料表","small",function(){show(view==="forms"?"kb":"forms")});
+  {var fb2=btn(view==="forms"?"回到智庫":"客戶資料表","small",function(){show(view==="forms"?"kb":"forms")});
     if(view!=="forms"&&newForms>0)fb2.appendChild(el("span","dot",String(newForms)));w.appendChild(fb2)}
   var out=el("a","btn small","登出");out.href="/logout";w.appendChild(out);
 }

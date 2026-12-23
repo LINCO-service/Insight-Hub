@@ -365,3 +365,12 @@ def test_customer_form_pdf(app):
     assert "attachment" in r.headers["Content-Disposition"] and ".pdf" in r.headers["Content-Disposition"]
     assert e.get("/api/forms/NOPE/pdf").status_code == 404
     open("/tmp/cf_test.pdf", "wb").write(r.data)
+
+
+def test_form_names_for_everyone(app):
+    app.store.put("forms", "CF1", {"name": "甲公司", "taxId": "12345678", "sales": "小王", "bankAcct": "秘密帳號", "c1Mobile": "0900",
+                                   "at": "2026-12-23 10:00:00", "status": "new", "ip": "1.2.3.4"})
+    assert app.test_client().get("/api/forms/names").status_code == 401
+    rows = login(app, "B002").get("/api/forms/names").get_json()["forms"]      # 檢視者也查得到
+    assert rows == [{"name": "甲公司", "taxId": "12345678", "sales": "小王", "date": "2026-12-23", "status": "new"}]
+    assert login(app, "B002").get("/api/forms").status_code == 403             # 但看不到完整資料
