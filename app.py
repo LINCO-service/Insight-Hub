@@ -21,7 +21,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 from store import make_store
 from twdata import AREA_CODES, AREA_OF, OVERSEAS, TW
 
-VERSION = "v1.9"
+VERSION = "v1.10"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -184,7 +184,8 @@ def create_app(test_config=None):
                 "role": u.get("role", "viewer"), "roleName": ROLES.get(u.get("role"), "檢視者"),
                 "status": u.get("status", "active"), "bound": bool(u.get("line")),
                 "lineName": u.get("lineName", ""), "boundAt": u.get("boundAt", ""),
-                "lastLogin": u.get("lastLogin", ""), "sys": bool(u.get("sys"))}
+                "lastLogin": u.get("lastLogin", ""), "sys": bool(u.get("sys")),
+                "ai": bool(u.get("ai")), "aiOn": bool(u.get("aiHash")), "aiLast": u.get("aiLast", "")}
 
     def active_admins(exclude=None):
         return [u for u in store.all("users")
@@ -546,6 +547,18 @@ def create_app(test_config=None):
         log("查看全部備註", "", "%d 筆" % len(rows))
         return jsonify(notes=sorted(rows, key=lambda x: x["at"], reverse=True))
 
+    # ------------------------------------------------------------ AI 連線（MCP 連接器，只能讀）
+    def log_as(u, action, target="", detail=""):
+        try:
+            store.add_log({"at": now_iso(), "eid": u.get("id", ""), "name": u.get("name", ""), "action": action,
+                           "target": str(target)[:200], "detail": str(detail)[:500]})
+        except Exception as e:
+            print("log failed:", type(e).__name__, e)
+
+    import aiconn
+    app.config["APP_VERSION"] = VERSION
+    aiconn.init(app, store, now_iso, log_as, need)
+
     # ------------------------------------------------------------ 公開：DM 下載、客戶基本資料表線上填寫（不用登入）
     @app.get("/dl/<name>")
     def public_file(name):
@@ -796,6 +809,11 @@ def create_app(test_config=None):
             if body["status"] not in ("active", "disabled"):
                 abort(400, "狀態不正確")
             x["status"] = body["status"]
+        if "ai" in body:                          # 允許 AI 連線；取消時連線網址一併作廢
+            x["ai"] = bool(body.get("ai"))
+            if not x["ai"]:
+                for k in ("aiHash", "aiAt", "aiLast"):
+                    x.pop(k, None)
         if not x.get("name"):
             abort(400, "請填寫姓名（%s）" % eid)
         if old and eid == me_id and (x.get("role") != "admin" or x.get("status") != "active"):
@@ -812,7 +830,8 @@ def create_app(test_config=None):
         body = request.get_json(silent=True) or {}
         eid, new = save_user(body.get("eid"), body, u["id"])
         log("新增人員" if new else "修改人員", eid,
-            "%s／%s／%s／%s" % (body.get("name", ""), body.get("dept", ""), body.get("role", ""), body.get("status", "")))
+            "%s／%s／%s／%s%s" % (body.get("name", ""), body.get("dept", ""), body.get("role", ""), body.get("status", ""),
+                              ("／AI 連線：" + ("允許" if body.get("ai") else "取消")) if "ai" in body else ""))
         return jsonify(user=user_out(store.get("users", eid)), created=new)
 
     @app.post("/api/admin/users/<eid>/unbind")

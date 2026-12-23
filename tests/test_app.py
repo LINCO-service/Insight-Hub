@@ -374,3 +374,58 @@ def test_form_names_for_everyone(app):
     rows = login(app, "B002").get("/api/forms/names").get_json()["forms"]      # 檢視者也查得到
     assert rows == [{"name": "甲公司", "taxId": "12345678", "sales": "小王", "date": "2026-12-23", "status": "new"}]
     assert login(app, "B002").get("/api/forms").status_code == 403             # 但看不到完整資料
+
+
+def test_ai_connector(app):
+    adm, v = login(app, "A021"), login(app, "B002")
+    c = app.test_client()                                     # AI 那一端：沒有登入的 cookie
+    assert v.post("/api/ai/token", headers=H).status_code == 403              # 沒被勾選：不能產生
+    assert adm.post("/api/admin/users", json={"eid": "B002", "ai": True}, headers=H).get_json()["user"]["ai"] is True
+    url = v.post("/api/ai/token", headers=H).get_json()["url"]
+    path = url[url.index("/mcp/"):]
+    assert "aiHash" not in str(adm.get("/api/admin/users").get_json()) and path[5:] not in str(app.store.all("users"))
+
+    def rpc(method, params=None, p=path, mid=1):
+        r = c.post(p, json={"jsonrpc": "2.0", "id": mid, "method": method, "params": params or {}})
+        return r.status_code, (r.get_json() if r.data else None)
+
+    assert rpc("initialize", p="/mcp/" + "x" * 43)[0] == 401
+    assert c.get(path).status_code == 405
+    code, j = rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+    assert code == 200 and j["result"]["protocolVersion"] == "2025-06-18" and "內部備註" in j["result"]["instructions"]
+    assert c.post(path, json={"jsonrpc": "2.0", "method": "notifications/initialized"}).status_code == 202
+    names = [t["name"] for t in rpc("tools/list")[1]["result"]["tools"]]
+    assert names == ["search", "fetch", "list_entries", "check_customer"]
+
+    def call(name, args):
+        j = rpc("tools/call", {"name": name, "arguments": args})[1]["result"]
+        return j["isError"], j["content"][0]["text"]
+
+    import json as _j
+    err, txt = call("search", {"query": "打樣"})
+    res = _j.loads(txt)
+    assert not err and res["total"] >= 1 and {"id", "title", "snippet"} <= set(res["results"][0])
+    # 內部備註：預設拿不到；指定才給，而且有標示
+    e = next(x for x in app.store.all("entries") if x.get("note") and x.get("answer"))
+    marker = e["note"].replace("{年資}", "")[:12]
+    plain = _j.loads(call("fetch", {"id": e["id"]})[1])
+    assert marker not in plain["text"] and plain["metadata"]["internal_included"] is False
+    full = _j.loads(call("fetch", {"id": e["id"], "include_internal": True})[1])
+    assert marker in full["text"] and "不可寫進給客戶的訊息" in full["text"]
+    assert call("fetch", {"id": "nope"})[0] is True
+    assert _j.loads(call("list_entries", {"category": "客戶常見問題"})[1])["total"] >= 1
+    # 客戶資料：只有名稱、統編、業務、日期、狀態
+    app.store.put("forms", "CF9", {"name": "甲食品", "taxId": "22223333", "sales": "小王", "bankAcct": "秘密帳號", "at": "2026-12-23 09:00:00"})
+    _, txt = call("check_customer", {"query": "22223333"})
+    assert "甲食品" in txt and "秘密帳號" not in txt
+    # AI 不能寫；個人備註、人員名單都拿不到
+    v.put("/api/entries/f01/note", json={"text": "私人小抄"}, headers=H)
+    assert "私人小抄" not in call("fetch", {"id": "f01", "include_internal": True})[1]
+    assert rpc("tools/call", {"name": "delete_entry", "arguments": {}})[1]["error"]["code"] == -32602
+    assert any(x["action"] == "AI 查詢" and x["eid"] == "B002" for x in adm.get("/api/admin/logs").get_json()["logs"])
+    # 重新產生：舊網址失效；取消勾選：全部失效
+    url2 = v.post("/api/ai/token", headers=H).get_json()["url"]
+    assert rpc("ping")[0] == 401 and rpc("ping", p=url2[url2.index("/mcp/"):])[0] == 200
+    adm.post("/api/admin/users", json={"eid": "B002", "ai": False}, headers=H)
+    assert rpc("ping", p=url2[url2.index("/mcp/"):])[0] == 401
+    assert v.get("/api/ai").get_json() == {"allowed": False, "has": False, "createdAt": "", "lastUsed": ""}

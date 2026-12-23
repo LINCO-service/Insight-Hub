@@ -233,6 +233,32 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
+<dialog id="adlg" aria-labelledby="adTitle">
+  <div class="form">
+    <h3 id="adTitle">用自己的 AI 連到百鮮智庫</h3>
+    <p class="hint">產生一個只屬於您的連線網址，加到自己的 AI（Claude、ChatGPT、Gemini）的自訂連接器後，就能直接問 AI，AI 會到智庫查條目再回答。AI 只能讀取條目，不能修改；看不到個人備註與客戶的詳細資料。</p>
+    <p id="adState"></p>
+    <div id="adUrlBox" hidden>
+      <label>您的連線網址（只會顯示這一次，請立刻複製）<textarea id="adUrl" readonly rows="3" style="min-height:0;font-size:13px"></textarea></label>
+      <div class="frow" id="adCopy" style="margin-top:8px"></div>
+    </div>
+    <details class="edlog" style="font-size:13.5px"><summary>怎麼加到 AI 裡</summary>
+      <div>Claude：設定 → 連接器 → 新增自訂連接器，貼上網址，驗證方式選「不需登入」。</div>
+      <div>ChatGPT：設定裡開啟開發人員模式後，新增以 MCP 伺服器建立的應用程式，貼上網址，驗證選「無驗證」。</div>
+      <div>Gemini：gemini.google.com 設定 → 連結的應用程式 → 新增自訂應用程式，貼上網址。</div>
+      <div>各家的選單名稱會隨版本調整，找不到時請問管理員。</div>
+    </details>
+    <p class="hint">這個網址等於您的通行證：不要傳給別人，也不要貼到群組。懷疑外流時按「重新產生」，舊網址立刻失效。每次 AI 查詢都會留操作記錄。</p>
+    <p class="ferr" id="adErr" role="alert"></p>
+    <div class="foot">
+      <button class="btn danger" type="button" id="adOff">停用連線</button>
+      <span class="sp"></span>
+      <button class="btn" type="button" id="adClose">關閉</button>
+      <button class="btn primary" type="button" id="adNew">產生連線網址</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="ddlg" aria-labelledby="ddTitle">
   <div class="form">
     <h3 id="ddTitle"></h3>
@@ -558,6 +584,22 @@ $("delBtn").addEventListener("click",function(){
   api("DELETE","/api/entries/"+editId).then(function(){rows=rows.filter(function(r){return r.id!==editId});$("dlg").close();render()})
     .catch(function(e){$("fErr").textContent=e.message});
 });
+/* ---------------- AI 連線（個人連線網址） ---------------- */
+function aiDraw(j){
+  $("adState").textContent=j.has?("目前狀態：已產生連線網址（"+j.createdAt+"）"+(j.lastUsed?"，最近使用 "+j.lastUsed:"，尚未使用過")):"目前狀態：還沒有產生連線網址";
+  $("adNew").textContent=j.has?"重新產生（舊網址失效）":"產生連線網址";$("adOff").style.display=j.has?"":"none";$("adOff").textContent="停用連線";$("adOff").dataset.armed="";
+  if(j.url){$("adUrlBox").hidden=false;$("adUrl").value=j.url;var c=$("adCopy");c.textContent="";var b=copyBtn("複製連線網址",j.url);b.className="btn primary";c.appendChild(b)}
+  else $("adUrlBox").hidden=true;
+}
+function openAi(){
+  $("adErr").textContent="";$("adUrlBox").hidden=true;$("adState").textContent="讀取中…";$("adlg").showModal();
+  api("GET","/api/ai").then(aiDraw).catch(function(e){$("adErr").textContent=e.message});
+}
+$("adClose").addEventListener("click",function(){$("adUrl").value="";$("adlg").close()});
+$("adNew").addEventListener("click",function(){api("POST","/api/ai/token").then(aiDraw).catch(function(e){$("adErr").textContent=e.message})});
+$("adOff").addEventListener("click",function(){var d=$("adOff");
+  if(!d.dataset.armed){d.dataset.armed="1";d.textContent="再按一次確定停用";return}
+  api("DELETE","/api/ai/token").then(aiDraw).catch(function(e){$("adErr").textContent=e.message})});
 function openDm(f,fn){
   var url=pubBase+"/dl/"+f.file;
   $("ddTitle").textContent=fn.replace(/\.pdf$/,"");
@@ -667,6 +709,11 @@ function drawUsers(body){
         var s=el("select","mini");s.setAttribute("aria-label",u.name+" 的狀態");
         [["active","啟用"],["disabled","停用"]].forEach(function(p){var o=el("option","",p[1]);o.value=p[0];if(p[0]===u.status)o.selected=true;s.appendChild(o)});
         s.addEventListener("change",function(){saveUser(u,{status:s.value})});return s}},
+      {label:"AI 連線",text:function(u){return u.ai?(u.aiOn?"允許・已連線":"允許"):"不允許"},node:function(u){
+        var l=el("label","");l.style.display="flex";l.style.gap="6px";l.style.alignItems="center";l.style.whiteSpace="nowrap";
+        var c=el("input");c.type="checkbox";c.checked=!!u.ai;c.setAttribute("aria-label","允許 "+u.name+" 用 AI 連線");
+        c.addEventListener("change",function(){saveUser(u,{ai:c.checked})});
+        l.appendChild(c);l.appendChild(el("span","",u.ai?(u.aiOn?"已連線"+(u.aiLast?"（"+u.aiLast.slice(0,10)+" 用過）":""):"允許"):"不允許"));return l}},
       {label:"LINE 綁定",text:function(u){return u.bound?("已綁定　"+(u.lineName||"")):"未綁定"}},
       {label:"綁定時間",text:function(u){return u.boundAt||""}},
       {label:"最後登入",text:function(u){return u.lastLogin||""}},
@@ -731,6 +778,7 @@ function drawPerms(body){
   var tw=el("div","tw");tw.appendChild(tb);p.appendChild(tw);
   p.appendChild(el("p","","待確認的條目所有人都看得到（卡片上有「待確認」標記），只有「只看待確認」這個篩選是管理員專用。"));
   p.appendChild(el("p","","個人備註只有本人看得到，管理員看不到也不能修改；只有用系統帳號登入的最高管理員能在「全部備註」查看，每次查看都會留操作記錄。"));
+  p.appendChild(el("p","","AI 連線：在人員名單勾選「AI 連線」的同仁，可以產生自己的連線網址，讓自己的 AI 讀取智庫條目（只能讀；內部備註預設不提供給 AI，寫給客戶的訊息不會用到）。取消勾選或停用人員，連線立刻失效。"));
   p.appendChild(el("p","","能登入的人：在人員名單裡、狀態是啟用，並用 LINE 以工號與姓名完成綁定。把狀態改成停用，那個人下一次操作就會被登出。"));
   p.appendChild(el("p","","同事換手機或換 LINE 帳號時，在人員名單按「解除綁定」，請他重新登入綁定即可。"));
   body.appendChild(p);
@@ -880,6 +928,7 @@ function renderWho(){
     if(!preview){var b=btn(view==="admin"?"回到智庫":"管理","small",function(){show(view==="admin"?"kb":"admin")});
       if(view!=="admin"&&openSugs>0)b.appendChild(el("span","dot",String(openSugs)));w.appendChild(b)}
   }
+  if(me.ai&&!me.sys&&!preview)w.appendChild(btn("AI 連線","small",openAi));
   {var fb2=btn(view==="forms"?"回到智庫":"客戶資料表","small",function(){show(view==="forms"?"kb":"forms")});
     if(view!=="forms"&&newForms>0)fb2.appendChild(el("span","dot",String(newForms)));w.appendChild(fb2)}
   var out=el("a","btn small","登出");out.href="/logout";w.appendChild(out);
