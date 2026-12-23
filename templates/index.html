@@ -426,7 +426,7 @@ function renderItem(r){
     }else{if(+r.imgw>0)im.style.minWidth=Math.min(2400,+r.imgw)+"px";fw.appendChild(im)}
     it.appendChild(fw)}
   /* 附件：有 files（多個檔）就用它，否則用舊的單一 file */
-  var fl=(r.files&&r.files.length)?r.files:(r.file?[{file:r.file,name:r.fileName||r.file}]:[]);
+  var fl=(r.files&&r.files.length)?r.files:((r.file&&!r.fileOff)?[{file:r.file,name:r.fileName||r.file}]:[]);
   fl=fl.filter(function(f){return f&&/^[\w-]+\.(docx|xlsx|pdf)$/.test(f.file||"")});
   if(fl.length){
     var fb=el("div","filebox");
@@ -761,9 +761,9 @@ function drawForms(){
   dataTable("forms",$("formBody"),[
     {label:"送出時間",text:function(x){return x.at}},{label:"編號",text:function(x){return x.id}},
     {label:"客戶名稱",text:function(x){return x.name}},
-    {label:"分類",text:function(x){return x.category+(x.category==="餐飲"&&x.stores?"（"+x.stores+" 間店）":"")+(x.category==="其他"&&x.categoryOther?"："+x.categoryOther:"")}},
+    {label:"分類",text:function(x){return x.category+(x.catDetail?"｜"+x.catDetail:"")}},
     {label:"統一編號",text:function(x){return x.taxId}},{label:"聯絡人",text:function(x){return x.c1Name}},
-    {label:"連絡電話",text:function(x){return x.c1Tel}},{label:"百鮮業務",text:function(x){return x.sales}},
+    {label:"電話／手機",text:function(x){return [x.c1Tel,x.c1Mobile].filter(Boolean).join("　")}},{label:"百鮮業務",text:function(x){return x.sales}},
     {label:"狀態",text:function(x){return x.status==="done"?"已建檔"+(x.custNo?"　"+x.custNo:""):"未建檔"}},
     {label:"操作",nosort:true,text:function(){return ""},node:function(x){return btn("查看","small",function(){openFormRow(x)})}}
   ],formAll?forms:open);

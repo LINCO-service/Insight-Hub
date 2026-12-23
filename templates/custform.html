@@ -34,6 +34,15 @@ legend{font-size:14px;color:var(--muted);padding:0;margin-bottom:6px}
 .chk{flex-direction:row;align-items:flex-start;gap:8px;color:var(--ink);font-size:15px}
 .chk input{margin-top:5px}
 button{font:inherit;font-weight:700;width:100%;padding:14px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer;margin-top:14px}
+.row3{display:grid;grid-template-columns:8.5em 1fr 6em;gap:8px}
+.row2a{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select{font:inherit;color:var(--ink);padding:10px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
+.grp{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+.grp b{color:var(--danger)}
+.follow{background:var(--soft);border-radius:8px;padding:12px;margin-top:10px}
+.follow[hidden]{display:none}
+.same{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px}
+.hint{font-size:13px;color:var(--muted);font-weight:400}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .done{text-align:center;padding:36px 18px}
 .done .no{font-size:22px;font-weight:700;letter-spacing:.04em;color:var(--accent)}
@@ -47,6 +56,34 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:18px}
   <h1>客戶基本資料表</h1>
   <p>百鮮企業有限公司 LINCO Enterprise Co., Ltd.</p>
 </header>
+{% macro val(k) %}{{ v.get(k, '') }}{% endmacro %}
+{% macro phone(prefix, label, req=False) %}
+<div class="grp">
+  <span>{{ label }}{% if req %} <b>＊必填</b>{% endif %}</span>
+  <div class="row3">
+    <select name="{{ prefix }}Area" data-area aria-label="{{ label }} 區碼">
+      <option value="">區碼</option>
+      {% for a in area_codes %}<option value="{{ a }}" {% if v.get(prefix ~ 'Area') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      <option value="其他" {% if v.get(prefix ~ 'Area') == '其他' %}selected{% endif %}>其他</option>
+    </select>
+    <input type="tel" name="{{ prefix }}No" maxlength="20" placeholder="號碼" aria-label="{{ label }} 號碼" {% if req %}required{% endif %} value="{{ val(prefix ~ 'No') }}">
+    <input type="text" name="{{ prefix }}Ext" maxlength="8" inputmode="numeric" placeholder="分機" aria-label="{{ label }} 分機" value="{{ val(prefix ~ 'Ext') }}">
+  </div>
+</div>
+{% endmacro %}
+{% macro addr(prefix, label, same=False) %}
+<div class="grp full" data-addr="{{ prefix }}">
+  <span>{{ label }}</span>
+  {% if same %}<label class="same"><input type="checkbox" name="{{ prefix }}Same" value="1" data-same {% if v.get(prefix ~ 'Same') %}checked{% endif %}><span>同營利登記地址</span></label>{% endif %}
+  <div data-parts>
+    <div class="row2a">
+      <select name="{{ prefix }}City" data-city data-val="{{ val(prefix ~ 'City') }}" aria-label="{{ label }} 縣市"><option value="">縣市</option></select>
+      <select name="{{ prefix }}Dist" data-dist data-val="{{ val(prefix ~ 'Dist') }}" aria-label="{{ label }} 鄉鎮市區"><option value="">鄉鎮市區</option></select>
+    </div>
+    <input type="text" name="{{ prefix }}Detail" maxlength="100" placeholder="路名、門牌、樓層" aria-label="{{ label }} 詳細地址" value="{{ val(prefix ~ 'Detail') }}" style="margin-top:8px">
+  </div>
+</div>
+{% endmacro %}
 {% if done %}
 <div class="card done" role="status">
   <p>資料已送出，謝謝您。</p>
@@ -55,78 +92,143 @@ footer{color:var(--muted);font-size:13px;text-align:center;margin-top:18px}
 </div>
 {% else %}
 {% if errors %}<div class="err" role="alert">請修正以下項目後再送出：<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-<form method="post" action="/form/customer" autocomplete="on">
+<form method="post" action="/form/customer" autocomplete="on" id="cf">
   <div class="hp" aria-hidden="true"><label>請勿填寫<input type="text" name="website2" tabindex="-1" autocomplete="off"></label></div>
 
   <div class="card">
     <h2>公司資料</h2>
     <div class="grid">
-      <label class="full"><span>客戶名稱（中文） <b>＊必填</b></span><input type="text" name="name" maxlength="80" required value="{{ v.name }}"></label>
+      <label class="full"><span>客戶名稱（中文） <b>＊必填</b></span><input type="text" name="name" maxlength="80" required value="{{ val('name') }}"></label>
+      <label><span>統一編號 <b>＊必填</b> <span class="hint">尚未設立公司請填「無」</span></span><input type="text" name="taxId" maxlength="8" required pattern="[0-9]{8}|無" title="8 位數字；尚未設立公司請填「無」" value="{{ val('taxId') }}"></label>
+      <label>負責人<input type="text" name="owner" maxlength="40" value="{{ val('owner') }}"></label>
+      <label class="full">發票抬頭<input type="text" name="invoiceTitle" maxlength="80" value="{{ val('invoiceTitle') }}"></label>
       <fieldset class="full">
         <legend>客戶分類 <b>＊必填</b></legend>
         <div class="opts">
-          {% for c in cats %}<label><input type="radio" name="category" value="{{ c }}" required {% if v.category == c %}checked{% endif %}><span>{{ c }}</span></label>{% endfor %}
+          {% for c in cats %}<label><input type="radio" name="category" value="{{ c }}" required {% if v.get('category') == c %}checked{% endif %}><span>{{ c }}</span></label>{% endfor %}
         </div>
-        <div class="sub">
-          <label>餐飲業請填店數<input type="text" name="stores" maxlength="10" inputmode="numeric" placeholder="例如：5" value="{{ v.stores }}"></label>
-          <label>選「其他」請說明<input type="text" name="categoryOther" maxlength="40" value="{{ v.categoryOther }}"></label>
+        <div class="follow" data-for="餐飲">
+          <label><span>目前店數 <b>＊必填</b> <span class="hint">尚未成立請寫 0</span></span><input type="text" name="stores" maxlength="5" inputmode="numeric" pattern="[0-9]{1,5}" value="{{ val('stores') }}"></label>
+        </div>
+        <div class="follow" data-for="自有品牌">
+          <label><span>品牌名稱 <b>＊必填</b></span><input type="text" name="brand" maxlength="60" value="{{ val('brand') }}"></label>
+        </div>
+        <div class="follow" data-for="出口商">
+          <label><span>出口國家 <b>＊必填</b></span><input type="text" name="exportCountries" maxlength="100" placeholder="例如：美國、新加坡" value="{{ val('exportCountries') }}"></label>
+        </div>
+        <div class="follow" data-for="其他">
+          <label><span>請說明 <b>＊必填</b></span><input type="text" name="categoryOther" maxlength="60" value="{{ val('categoryOther') }}"></label>
+        </div>
+        <div class="follow" data-for="加工廠">
+          <div class="grp"><span>產品類型 <b>＊必填</b> <span class="hint">可複選</span></span>
+            <div class="opts">{% for t in prod_types %}<label><input type="checkbox" name="productTypes" value="{{ t }}" {% if t in v.getlist('productTypes') %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}</div>
+            <input type="text" name="productTypeOther" maxlength="60" placeholder="勾選「其他」請說明" aria-label="產品類型其他說明" value="{{ val('productTypeOther') }}">
+          </div>
+        </div>
+        <div class="follow" data-for="代工服務">
+          <div class="grp"><span>需要的代工服務 <b>＊必填</b> <span class="hint">可複選</span></span>
+            <div class="opts">{% for t in oem %}<label><input type="checkbox" name="oemServices" value="{{ t }}" {% if t in v.getlist('oemServices') %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}</div>
+            <input type="text" name="oemOther" maxlength="60" placeholder="勾選「其他」請說明" aria-label="代工服務其他說明" value="{{ val('oemOther') }}">
+          </div>
         </div>
       </fieldset>
-      <label class="full">發票抬頭<input type="text" name="invoiceTitle" maxlength="80" value="{{ v.invoiceTitle }}"></label>
-      <label>統一編號<input type="text" name="taxId" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" title="8 位數字" value="{{ v.taxId }}"></label>
-      <label>負責人<input type="text" name="owner" maxlength="40" value="{{ v.owner }}"></label>
-      <label><span>公司電話 <b>＊必填</b></span><input type="tel" name="tel" maxlength="30" required value="{{ v.tel }}"></label>
-      <label>傳真<input type="tel" name="fax" maxlength="30" value="{{ v.fax }}"></label>
-      <label>公司網址<input type="text" name="website" maxlength="120" value="{{ v.website }}"></label>
-      <label>E-mail<input type="email" name="email" maxlength="80" value="{{ v.email }}"></label>
-      <label>設立日期<input type="text" name="founded" maxlength="20" placeholder="例如：2015/03/01" value="{{ v.founded }}"></label>
-      <label>資本額<input type="text" name="capital" maxlength="30" value="{{ v.capital }}"></label>
+      <label>公司網址<input type="text" name="website" maxlength="120" value="{{ val('website') }}"></label>
+      <label>E-mail<input type="email" name="email" maxlength="80" value="{{ val('email') }}"></label>
+      <label>設立日期<input type="text" name="founded" maxlength="20" placeholder="例如：2015/03/01" value="{{ val('founded') }}"></label>
+      <label>資本額<input type="text" name="capital" maxlength="30" value="{{ val('capital') }}"></label>
     </div>
   </div>
 
   <div class="card">
-    <h2>地址</h2>
+    <h2>地址與電話</h2>
     <div class="grid">
-      <label class="full">營利登記地址<input type="text" name="regAddr" maxlength="120" value="{{ v.regAddr }}"></label>
-      <label class="full">發票／帳單寄送地址<input type="text" name="billAddr" maxlength="120" value="{{ v.billAddr }}"></label>
-      <label class="full">送貨地址<input type="text" name="shipAddr" maxlength="120" value="{{ v.shipAddr }}"></label>
-      <label>收貨電話<input type="tel" name="shipTel" maxlength="30" value="{{ v.shipTel }}"></label>
+      {{ addr('reg', '營利登記地址') }}
+      <div class="full">{{ phone('tel', '公司電話', True) }}</div>
+      <div class="full">{{ phone('fax', '傳真') }}</div>
+      {{ addr('bill', '發票／帳單寄送地址', True) }}
+      {{ addr('ship', '送貨地址', True) }}
+      <div class="full">{{ phone('shipTel', '收貨電話') }}</div>
     </div>
   </div>
 
   <div class="card">
     <h2>結帳與匯款</h2>
     <div class="grid">
-      <label><span>貴司每月結帳日期 <b>＊必填</b></span><input type="text" name="closeDay" maxlength="10" required placeholder="例如：25 日" value="{{ v.closeDay }}"></label>
-      <label><span>貴司每月匯款日期 <b>＊必填</b></span><input type="text" name="payDay" maxlength="10" required placeholder="例如：10 日" value="{{ v.payDay }}"></label>
-      <label class="full"><span>貴司匯款銀行帳號 <b>＊必填</b></span><input type="text" name="bankAcct" maxlength="60" required placeholder="銀行、分行與帳號（供對帳用）" autocomplete="off" value="{{ v.bankAcct }}"></label>
+      <label><span>貴司每月結帳日期 <b>＊必填</b></span><input type="text" name="closeDay" maxlength="10" required placeholder="例如：25 日" value="{{ val('closeDay') }}"></label>
+      <label><span>貴司每月匯款日期 <b>＊必填</b></span><input type="text" name="payDay" maxlength="10" required placeholder="例如：10 日" value="{{ val('payDay') }}"></label>
+      <label class="full"><span>貴司匯款銀行帳號 <b>＊必填</b></span><input type="text" name="bankAcct" maxlength="60" required placeholder="銀行、分行與帳號（供對帳用）" autocomplete="off" value="{{ val('bankAcct') }}"></label>
     </div>
   </div>
 
   <div class="card">
     <h2>聯絡人</h2>
     <div class="grid">
-      <label><span>聯絡人 <b>＊必填</b></span><input type="text" name="c1Name" maxlength="40" required value="{{ v.c1Name }}"></label>
-      <label>職稱<input type="text" name="c1Title" maxlength="40" value="{{ v.c1Title }}"></label>
-      <label><span>連絡電話 <b>＊必填</b></span><input type="tel" name="c1Tel" maxlength="30" required value="{{ v.c1Tel }}"></label>
-      <label>E-mail<input type="email" name="c1Email" maxlength="80" value="{{ v.c1Email }}"></label>
-      <label>帳款／財務人員<input type="text" name="c2Name" maxlength="40" value="{{ v.c2Name }}"></label>
-      <label>職稱<input type="text" name="c2Title" maxlength="40" value="{{ v.c2Title }}"></label>
-      <label>連絡電話<input type="tel" name="c2Tel" maxlength="30" value="{{ v.c2Tel }}"></label>
-      <label>E-mail<input type="email" name="c2Email" maxlength="80" value="{{ v.c2Email }}"></label>
+      <label><span>聯絡人 <b>＊必填</b></span><input type="text" name="c1Name" maxlength="40" required value="{{ val('c1Name') }}"></label>
+      <label>職稱<input type="text" name="c1Title" maxlength="40" value="{{ val('c1Title') }}"></label>
+      <div class="full">{{ phone('c1Tel', '連絡電話（電話或手機至少填一個）') }}</div>
+      <label>手機<input type="tel" name="c1Mobile" maxlength="20" placeholder="例如：0912-345-678" value="{{ val('c1Mobile') }}"></label>
+      <label>LINE ID<input type="text" name="c1Line" maxlength="40" autocapitalize="off" value="{{ val('c1Line') }}"></label>
+      <label class="full">E-mail<input type="email" name="c1Email" maxlength="80" value="{{ val('c1Email') }}"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>帳款／財務人員</h2>
+    <div class="grid">
+      <label>姓名<input type="text" name="c2Name" maxlength="40" value="{{ val('c2Name') }}"></label>
+      <label>職稱<input type="text" name="c2Title" maxlength="40" value="{{ val('c2Title') }}"></label>
+      <div class="full">{{ phone('c2Tel', '連絡電話') }}</div>
+      <label class="full">E-mail<input type="email" name="c2Email" maxlength="80" value="{{ val('c2Email') }}"></label>
     </div>
   </div>
 
   <div class="card">
     <h2>其他</h2>
     <div class="grid">
-      <label class="full">與您聯絡的百鮮業務<input type="text" name="sales" maxlength="40" value="{{ v.sales }}"></label>
-      <label class="full">備註<textarea name="remark" maxlength="500">{{ v.remark }}</textarea></label>
+      <label class="full">與您聯絡的百鮮業務<input type="text" name="sales" maxlength="40" value="{{ val('sales') }}"></label>
+      <label class="full">備註<textarea name="remark" maxlength="500">{{ val('remark') }}</textarea></label>
       <label class="full chk"><input type="checkbox" name="agree" value="1" required><span>以上資料正確，並同意提供給百鮮企業有限公司作為建立客戶資料與交易往來使用。</span></label>
     </div>
     <button type="submit">送出</button>
   </div>
 </form>
+<script>
+(function(){
+  var TW={{ tw|tojson }},AREA={{ area_of|tojson }},OVERSEAS={{ overseas|tojson }};
+  var form=document.getElementById("cf");
+  function opt(sel,v,t){var o=document.createElement("option");o.value=v;o.textContent=t||v;sel.appendChild(o)}
+  /* 客戶分類：選了哪一類，才顯示那一類的附加問題 */
+  function showFollow(){
+    var c=(form.querySelector("input[name=category]:checked")||{}).value||"";
+    [].forEach.call(form.querySelectorAll(".follow"),function(d){
+      var on=d.getAttribute("data-for")===c;d.hidden=!on;
+      [].forEach.call(d.querySelectorAll("input[type=text]"),function(i){
+        if(i.name==="productTypeOther"||i.name==="oemOther")return;i.required=on});
+    });
+  }
+  [].forEach.call(form.querySelectorAll("input[name=category]"),function(r){r.addEventListener("change",showFollow)});
+  showFollow();
+  /* 地址：縣市 → 鄉鎮市區 */
+  [].forEach.call(form.querySelectorAll("[data-addr]"),function(box){
+    var city=box.querySelector("[data-city]"),dist=box.querySelector("[data-dist]"),parts=box.querySelector("[data-parts]"),same=box.querySelector("[data-same]");
+    Object.keys(TW).forEach(function(c){opt(city,c)});opt(city,OVERSEAS);
+    function fill(keep){
+      dist.textContent="";opt(dist,"","鄉鎮市區");
+      (TW[city.value]||[]).forEach(function(d){opt(dist,d)});
+      dist.disabled=!TW[city.value];
+      if(keep)dist.value=keep;
+    }
+    city.value=city.getAttribute("data-val")||"";fill(dist.getAttribute("data-val")||"");
+    city.addEventListener("change",function(){
+      fill("");
+      if(box.getAttribute("data-addr")==="reg"&&AREA[city.value]){          /* 區碼跟著登記地址的縣市帶入（還沒選的才帶） */
+        [].forEach.call(form.querySelectorAll("[data-area]"),function(a){if(!a.value)a.value=AREA[city.value]});
+      }
+    });
+    if(same){var tg=function(){parts.hidden=same.checked};same.addEventListener("change",tg);tg()}
+  });
+})();
+</script>
 {% endif %}
 <footer>百鮮企業有限公司　電話 (02)2603-9933　傳真 (02)2603-1613　service@linco-food.com.tw</footer>
 </main>

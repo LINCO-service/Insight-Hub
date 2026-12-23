@@ -274,29 +274,56 @@ def test_public_dm_and_entry(app):
 
 def test_customer_form_online(app):
     c = app.test_client()                         # 客戶：不用登入
-    assert c.get("/form/customer").status_code == 200
-    ok = {"name": "測試食品行", "category": "餐飲", "stores": "3", "tel": "02-1234-5678", "closeDay": "25", "payDay": "10",
-          "bankAcct": "測試銀行 000-000", "c1Name": "王小明", "c1Tel": "0900-000-000", "agree": "1", "taxId": "12345678"}
-    r = c.post("/form/customer", data=dict(ok, name=""))
-    assert r.status_code == 400 and "客戶名稱" in r.get_data(as_text=True)
-    assert c.post("/form/customer", data=dict(ok, taxId="123")).status_code == 400
-    assert c.post("/form/customer", data={k: v for k, v in ok.items() if k != "agree"}).status_code == 400
+    page = c.get("/form/customer")
+    assert page.status_code == 200 and "data-city" in page.get_data(as_text=True)
+    ok = {"name": "測試食品行", "taxId": "12345678", "category": "餐飲", "stores": "0",
+          "telArea": "02", "telNo": "2600-0000", "telExt": "12",
+          "regCity": "新北市", "regDist": "林口區", "regDetail": "測試路 1 號", "shipSame": "1",
+          "billCity": "台北市", "billDist": "大安區", "billDetail": "測試街 2 號",
+          "closeDay": "25", "payDay": "10", "bankAcct": "測試銀行 000-000",
+          "c1Name": "王小明", "c1Mobile": "0900-000-000", "c1Line": "test_line", "agree": "1"}
+
+    def bad(**kw):
+        d = dict(ok); d.update(kw)
+        r = c.post("/form/customer", data={k: v for k, v in d.items() if v is not None})
+        assert r.status_code == 400, kw
+        return r.get_data(as_text=True)
+
+    assert "客戶名稱" in bad(name="")
+    assert "統一編號" in bad(taxId="") and "8 位數字" in bad(taxId="123")
+    assert "店數" in bad(stores="")                                   # 餐飲一定要填店數（可以是 0）
+    assert "品牌名稱" in bad(category="自有品牌")
+    assert "出口國家" in bad(category="出口商")
+    assert "產品類型" in bad(category="加工廠")
+    assert "其他說明" in bad(category="加工廠", productTypes="其他")
+    assert "代工服務" in bad(category="代工服務")
+    assert "區碼" in bad(telArea="")
+    assert "鄉鎮市區" in bad(regDist="大安區")                         # 區要屬於所選的縣市
+    assert "至少填一個" in bad(c1Mobile="")
+    bad(agree=None)
     assert c.post("/form/customer", data=dict(ok, website2="spam")).status_code == 200
     assert app.store.count("forms") == 0          # 機器人欄位有填：不存
     r = c.post("/form/customer", data=ok)
     assert r.status_code == 200 and "資料已送出" in r.get_data(as_text=True) and app.store.count("forms") == 1
+    assert c.post("/form/customer", data=dict(ok, taxId="無", category="代工服務", oemServices=["口味開發", "其他"],
+                                              oemOther="試量產")).status_code == 200
     assert c.get("/api/forms").status_code == 401
     assert login(app, "B002").get("/api/forms").status_code == 403    # 檢視者看不到客戶資料
     e = login(app, "B001")
-    assert e.get("/api/me").get_json()["newForms"] == 1
-    row = e.get("/api/forms").get_json()["forms"][0]
-    assert row["name"] == "測試食品行" and row["bankAcct"] and row["status"] == "new" and "ip" not in row
+    assert e.get("/api/me").get_json()["newForms"] == 2
+    rows = {x["taxId"]: x for x in e.get("/api/forms").get_json()["forms"]}
+    row = rows["12345678"]
+    assert row["tel"] == "02-2600-0000 分機 12" and row["catDetail"] == "0 間店" and "ip" not in row
+    assert row["regAddr"] == "新北市林口區測試路 1 號" and row["shipAddr"] == row["regAddr"]
+    assert row["billAddr"] == "台北市大安區測試街 2 號" and row["c1Line"] == "test_line" and row["c1Mobile"]
+    assert rows["無"]["catDetail"] == "口味開發、其他（試量產）"
     j = e.post("/api/forms/" + row["id"], json={"status": "done", "custNo": "0001234"}, headers=H).get_json()["form"]
     assert j["status"] == "done" and j["custNo"] == "0001234" and j["doneBy"] == "編輯者"
     assert e.delete("/api/forms/" + row["id"], headers=H).status_code == 403
     assert login(app, "A021").delete("/api/forms/" + row["id"], headers=H).status_code == 200
     d02 = [x for x in e.get("/api/entries").get_json()["entries"] if x["id"] == "d02"][0]
-    assert d02["links"][0]["url"] == "/form/customer" and "線上填寫" in d02["note"]
+    assert d02["links"][0]["url"] == "/form/customer" and d02["fileOff"] is True
+    assert "線上填寫" in d02["note"] and "Word 檔" not in d02["note"] and "蓋發票章後回傳" not in d02["note"]
     for _ in range(10):
         c.post("/form/customer", data=ok)
     assert c.post("/form/customer", data=ok).status_code == 429       # 同一來源一小時最多 10 筆

@@ -19,8 +19,9 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
                    send_from_directory, session, url_for)
 
 from store import make_store
+from twdata import AREA_CODES, AREA_OF, OVERSEAS, TW
 
-VERSION = "v1.5"
+VERSION = "v1.6"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -44,23 +45,22 @@ PUBLIC_FILES = {
     "linco-product-catalog.pdf": "百鮮企業_常規產品型錄.pdf",
     "linco-southeast-asian-spices.pdf": "百鮮企業_東南亞香料系列DM.pdf",
 }
-# 客戶基本資料表（線上版）欄位：代號、名稱、是否必填、長度上限
+# 客戶基本資料表（線上版）：存進資料庫的欄位（代號、名稱），也是後台與列印的顯示順序
 CF_FIELDS = [
-    ("name", "客戶名稱（中文）", True, 80), ("category", "客戶分類", True, 20), ("stores", "餐飲店數", False, 10),
-    ("categoryOther", "其他分類說明", False, 40), ("invoiceTitle", "發票抬頭", False, 80), ("taxId", "統一編號", False, 12),
-    ("owner", "負責人", False, 40), ("tel", "公司電話", True, 30), ("fax", "傳真", False, 30),
-    ("regAddr", "營利登記地址", False, 120), ("billAddr", "發票／帳單寄送地址", False, 120),
-    ("shipAddr", "送貨地址", False, 120), ("shipTel", "收貨電話", False, 30),
-    ("closeDay", "每月結帳日期", True, 10), ("payDay", "每月匯款日期", True, 10), ("bankAcct", "匯款銀行帳號", True, 60),
-    ("website", "公司網址", False, 120), ("email", "E-mail", False, 80), ("founded", "設立日期", False, 20),
-    ("capital", "資本額", False, 30),
-    ("c1Name", "聯絡人", True, 40), ("c1Title", "聯絡人職稱", False, 40), ("c1Tel", "聯絡人電話", True, 30),
-    ("c1Email", "聯絡人 E-mail", False, 80),
-    ("c2Name", "帳款／財務人員", False, 40), ("c2Title", "帳款／財務人員職稱", False, 40),
-    ("c2Tel", "帳款／財務人員電話", False, 30), ("c2Email", "帳款／財務人員 E-mail", False, 80),
-    ("sales", "百鮮業務窗口", False, 40), ("remark", "備註", False, 500),
+    ("name", "客戶名稱（中文）"), ("taxId", "統一編號"), ("category", "客戶分類"), ("catDetail", "分類補充"),
+    ("invoiceTitle", "發票抬頭"), ("owner", "負責人"), ("tel", "公司電話"), ("fax", "傳真"),
+    ("regAddr", "營利登記地址"), ("billAddr", "發票／帳單寄送地址"), ("shipAddr", "送貨地址"), ("shipTel", "收貨電話"),
+    ("closeDay", "每月結帳日期"), ("payDay", "每月匯款日期"), ("bankAcct", "匯款銀行帳號"),
+    ("website", "公司網址"), ("email", "E-mail"), ("founded", "設立日期"), ("capital", "資本額"),
+    ("c1Name", "聯絡人"), ("c1Title", "聯絡人職稱"), ("c1Tel", "聯絡人電話"), ("c1Mobile", "聯絡人手機"),
+    ("c1Line", "聯絡人 LINE ID"), ("c1Email", "聯絡人 E-mail"),
+    ("c2Name", "帳款／財務人員"), ("c2Title", "帳款／財務人員職稱"), ("c2Tel", "帳款／財務人員電話"),
+    ("c2Email", "帳款／財務人員 E-mail"), ("sales", "百鮮業務窗口"), ("remark", "備註"),
 ]
-CF_CATS = ["加工廠", "代工服務", "餐飲", "盤商", "出口商", "其他"]
+CF_CATS = ["加工廠", "代工服務", "餐飲", "自有品牌", "盤商", "出口商", "其他"]
+CF_PROD_TYPES = ["調理食品", "冷凍食品", "零食餅乾", "調味醬料", "肉品加工", "烘焙食品", "麵食／米製品",
+                 "飲品／沖泡品", "保健／機能食品", "其他"]
+CF_OEM = ["口味開發", "品牌代工", "混料分裝", "造粒／噴霧乾燥", "其他"]
 FILE_RE = re.compile(r"^[\w-]+\.(svg|docx|xlsx|pdf|png|jpg)$")
 
 
@@ -77,6 +77,8 @@ DM_ENTRY = {
     "tags": ["DM", "型錄", "公司簡介", "產品型錄", "下載", "PDF", "東南亞", "EDM"],
     "files": [{"file": k, "name": v, "public": True} for k, v in PUBLIC_FILES.items()],
 }
+CF_NOTE_OLD_TAIL = "線上填寫沒有蓋發票章；需要用印時，請改用下方的 Word 檔。"
+CF_NOTE_NEW_TAIL = "線上填寫沒有蓋發票章；需要用印時，在「客戶資料表」打開該筆資料按「列印」，請客戶蓋章後回傳。"
 CF_NOTE = "客戶可以直接線上填寫：把「線上填寫」的網址傳給客戶，客戶送出後，資料會出現在本系統右上角的「客戶資料表」，由業務助理在 NetSuite 建檔後標為已建檔。\n線上填寫沒有蓋發票章；需要用印時，請改用下方的 Word 檔。\n\n"
 
 
@@ -556,12 +558,112 @@ def create_app(test_config=None):
     form_hits = {}
 
     def cf_page(values=None, errors=None, done=None, code=200):
-        return render_template("custform.html", fields=CF_FIELDS, cats=CF_CATS, v=values or {}, errors=errors or [],
-                               done=done, today=now_iso()[:10]), code
+        from werkzeug.datastructures import MultiDict
+        return render_template("custform.html", cats=CF_CATS, prod_types=CF_PROD_TYPES, oem=CF_OEM, tw=TW, area_of=AREA_OF,
+                               area_codes=AREA_CODES, overseas=OVERSEAS, v=values if values is not None else MultiDict(),
+                               errors=errors or [], done=done), code
 
     @app.get("/form/customer")
     def cust_form():
         return cf_page()
+
+    def cf_clean(f):
+        """把客戶送出的表單整理成要存的資料；回傳 (資料, 錯誤清單)。"""
+        errors = []
+
+        def g(k, n=80):
+            return re.sub(r"[\x00-\x08\x0b-\x1f]", "", (f.get(k) or "")).strip()[:n]
+
+        def need_(val, label):
+            if not val:
+                errors.append("請填寫「%s」" % label)
+            return val
+
+        def phone(prefix, label, required=False):
+            area, no, ext = g(prefix + "Area", 6), g(prefix + "No", 20), g(prefix + "Ext", 8)
+            if not no:
+                if required:
+                    errors.append("請填寫「%s」" % label)
+                return ""
+            if not re.fullmatch(r"[0-9+\-() #]{5,20}", no):
+                errors.append("「%s」的號碼格式不正確" % label)
+            if area and area not in AREA_CODES and area != "其他":
+                errors.append("「%s」的區碼不正確" % label)
+            if not area:
+                errors.append("請選擇「%s」的區碼" % label)
+            out = no if area in ("", "其他") else "%s-%s" % (area, no)
+            return out + (" 分機 " + ext if ext else "")
+
+        def addr(prefix, label):
+            city, dist, detail = g(prefix + "City", 10), g(prefix + "Dist", 10), g(prefix + "Detail", 100)
+            if not city and not detail:
+                return ""
+            if city == OVERSEAS:
+                if not detail:
+                    errors.append("請填寫「%s」的詳細地址" % label)
+                return detail
+            if city not in TW:
+                errors.append("請選擇「%s」的縣市" % label)
+                return detail
+            if dist not in TW[city]:
+                errors.append("請選擇「%s」的鄉鎮市區" % label)
+            if not detail:
+                errors.append("請填寫「%s」的詳細地址（路名、門牌）" % label)
+            return city + dist + detail
+
+        d = {"name": need_(g("name"), "客戶名稱（中文）")}
+        d["taxId"] = need_(g("taxId", 12), "統一編號")
+        if d["taxId"] and d["taxId"] != "無" and not re.fullmatch(r"\d{8}", d["taxId"]):
+            errors.append("統一編號應為 8 位數字；尚未設立公司請填「無」")
+        cat = d["category"] = g("category", 20)
+        detail = ""
+        if cat not in CF_CATS:
+            errors.append("請選擇「客戶分類」")
+        elif cat == "餐飲":
+            n = g("stores", 6)
+            if not re.fullmatch(r"\d{1,5}", n):
+                errors.append("餐飲業請填寫店數（尚未成立請寫 0）")
+            detail = "%s 間店" % n
+        elif cat == "自有品牌":
+            detail = "品牌：" + need_(g("brand", 60), "品牌名稱")
+        elif cat == "出口商":
+            detail = "出口國家：" + need_(g("exportCountries", 100), "出口國家")
+        elif cat == "其他":
+            detail = need_(g("categoryOther", 60), "其他分類說明")
+        elif cat in ("加工廠", "代工服務"):
+            key, opts, other, label = (("productTypes", CF_PROD_TYPES, "productTypeOther", "產品類型") if cat == "加工廠"
+                                       else ("oemServices", CF_OEM, "oemOther", "需要的代工服務"))
+            picked = [x for x in f.getlist(key) if x in opts]
+            if not picked:
+                errors.append("請勾選「%s」（可複選）" % label)
+            if "其他" in picked:
+                o = need_(g(other, 60), label + "的其他說明")
+                picked = [x for x in picked if x != "其他"] + ["其他（%s）" % o]
+            detail = "、".join(picked)
+        d["catDetail"] = detail
+        for k, n in (("invoiceTitle", 80), ("owner", 40), ("website", 120), ("email", 80), ("founded", 20), ("capital", 30),
+                     ("c1Title", 40), ("c1Mobile", 20), ("c1Line", 40), ("c1Email", 80), ("c2Name", 40), ("c2Title", 40),
+                     ("c2Email", 80), ("sales", 40), ("remark", 500)):
+            d[k] = g(k, n)
+        d["tel"] = phone("tel", "公司電話", required=True)
+        d["fax"] = phone("fax", "傳真")
+        d["shipTel"] = phone("shipTel", "收貨電話")
+        d["regAddr"] = addr("reg", "營利登記地址")
+        d["billAddr"] = d["regAddr"] if f.get("billSame") else addr("bill", "發票／帳單寄送地址")
+        d["shipAddr"] = d["regAddr"] if f.get("shipSame") else addr("ship", "送貨地址")
+        d["closeDay"] = need_(g("closeDay", 10), "每月結帳日期")
+        d["payDay"] = need_(g("payDay", 10), "每月匯款日期")
+        d["bankAcct"] = need_(g("bankAcct", 60), "匯款銀行帳號")
+        d["c1Name"] = need_(g("c1Name", 40), "聯絡人")
+        d["c1Tel"] = phone("c1Tel", "聯絡人電話")
+        d["c2Tel"] = phone("c2Tel", "帳款／財務人員電話")
+        if not d["c1Tel"] and not d["c1Mobile"]:
+            errors.append("聯絡人的電話或手機請至少填一個")
+        if d["c1Mobile"] and not re.fullmatch(r"[0-9+\-() ]{8,20}", d["c1Mobile"]):
+            errors.append("聯絡人手機的格式不正確")
+        if not f.get("agree"):
+            errors.append("請勾選確認以上資料正確")
+        return d, errors
 
     @app.post("/form/customer")
     def cust_form_submit():
@@ -570,20 +672,13 @@ def create_app(test_config=None):
         hits = form_hits.setdefault(ip, [])
         hits[:] = [x for x in hits if now - x < 3600]
         f = request.form
-        v = {k: re.sub(r"[\x00-\x08\x0b-\x1f]", "", (f.get(k) or "")).strip()[:n] for k, _, _, n in CF_FIELDS}
         if f.get("website2"):                        # 機器人才會填的隱藏欄位：假裝成功，不存
             return cf_page(done="—")
         if len(hits) >= 10:
-            return cf_page(v, ["送出次數太多，請稍後再試，或直接與百鮮業務聯絡。"], code=429)
-        errors = ["請填寫「%s」" % label for k, label, req, _ in CF_FIELDS if req and not v[k]]
-        if v["category"] and v["category"] not in CF_CATS:
-            errors.append("客戶分類不正確")
-        if v["taxId"] and not re.fullmatch(r"\d{8}", v["taxId"]):
-            errors.append("統一編號應為 8 位數字")
-        if not f.get("agree"):
-            errors.append("請勾選確認以上資料正確")
+            return cf_page(f, ["送出次數太多，請稍後再試，或直接與百鮮業務聯絡。"], code=429)
+        v, errors = cf_clean(f)
         if errors:
-            return cf_page(v, errors, code=400)
+            return cf_page(f, errors, code=400)
         hits.append(now)
         fid = "CF" + datetime.now(TPE).strftime("%y%m%d") + "-" + secrets.token_hex(2).upper()
         store.put("forms", fid, dict(v, at=now_iso(), status="new", ip=ip))
@@ -592,7 +687,7 @@ def create_app(test_config=None):
         return cf_page(done=fid)
 
     def form_out(x):
-        o = {k: x.get(k, "") for k, _, _, _ in CF_FIELDS}
+        o = {k: x.get(k, "") for k, _ in CF_FIELDS}
         o.update(id=x["id"], at=x.get("at", ""), status=x.get("status") or "new", custNo=x.get("custNo", ""),
                  doneBy=x.get("doneBy", ""), doneAt=x.get("doneAt", ""))
         return o
@@ -601,7 +696,7 @@ def create_app(test_config=None):
     @need("editor")
     def forms_list(u):
         rows = sorted((form_out(x) for x in store.all("forms")), key=lambda x: x["at"], reverse=True)
-        return jsonify(forms=rows, fields=[[k, label] for k, label, _, _ in CF_FIELDS])
+        return jsonify(forms=rows, fields=[[k, label] for k, label in CF_FIELDS])
 
     @app.post("/api/forms/<fid>")
     @need("editor")
@@ -776,6 +871,12 @@ def create_app(test_config=None):
                 c["note"] = CF_NOTE + (c.get("note") or "")
             store.put("entries", "d02", c)
             print("migrated d02 links")
+        if c and not c.get("fileOff"):           # v1.6：線上表單取代 Word 檔，下載按鈕取消（檔案與 file 欄位留著，舊版程式還在用）
+            c["fileOff"] = True
+            c["note"] = (c.get("note") or "").replace(CF_NOTE_OLD_TAIL, CF_NOTE_NEW_TAIL).replace(
+                "用途：新客戶需請客戶填寫這張表，填妥並蓋發票章後回傳。", "用途：新客戶需請客戶線上填寫這張表。")
+            store.put("entries", "d02", c)
+            print("migrated d02 fileOff")
         pl = store.get("entries", "s13")         # v1.5：常規庫存品價格表每 3 個月要確認一次（Angie 2026-12-23）
         if pl and "reviewMonths" not in pl:
             pl.update(reviewMonths=3, reviewedAt="2026-12-22", reviewedBy="林奕君")
