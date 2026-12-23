@@ -20,7 +20,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 
 from store import make_store
 
-VERSION = "v1.4"
+VERSION = "v1.5"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -36,7 +36,48 @@ ROLE_ALIAS = {"管理員": "admin", "管理者": "admin", "最高管理員": "ad
               "編輯者": "editor", "編輯": "editor", "editor": "editor",
               "檢視者": "viewer", "檢視": "viewer", "一般": "viewer", "viewer": "viewer", "": "viewer"}
 RANK = {"viewer": 1, "editor": 2, "admin": 3}
+PUBLIC_DIR = os.path.join(HERE, "files", "public")
+# 可以不登入直接下載、傳給客戶的 DM／型錄（只有這裡列出的檔案是公開的）
+PUBLIC_FILES = {
+    "linco-company-profile-zh.pdf": "百鮮企業_公司簡介DM（中文）.pdf",
+    "linco-brochure-zh-en.pdf": "百鮮企業_公司型錄（中英文）.pdf",
+    "linco-product-catalog.pdf": "百鮮企業_常規產品型錄.pdf",
+    "linco-southeast-asian-spices.pdf": "百鮮企業_東南亞香料系列DM.pdf",
+}
+# 客戶基本資料表（線上版）欄位：代號、名稱、是否必填、長度上限
+CF_FIELDS = [
+    ("name", "客戶名稱（中文）", True, 80), ("category", "客戶分類", True, 20), ("stores", "餐飲店數", False, 10),
+    ("categoryOther", "其他分類說明", False, 40), ("invoiceTitle", "發票抬頭", False, 80), ("taxId", "統一編號", False, 12),
+    ("owner", "負責人", False, 40), ("tel", "公司電話", True, 30), ("fax", "傳真", False, 30),
+    ("regAddr", "營利登記地址", False, 120), ("billAddr", "發票／帳單寄送地址", False, 120),
+    ("shipAddr", "送貨地址", False, 120), ("shipTel", "收貨電話", False, 30),
+    ("closeDay", "每月結帳日期", True, 10), ("payDay", "每月匯款日期", True, 10), ("bankAcct", "匯款銀行帳號", True, 60),
+    ("website", "公司網址", False, 120), ("email", "E-mail", False, 80), ("founded", "設立日期", False, 20),
+    ("capital", "資本額", False, 30),
+    ("c1Name", "聯絡人", True, 40), ("c1Title", "聯絡人職稱", False, 40), ("c1Tel", "聯絡人電話", True, 30),
+    ("c1Email", "聯絡人 E-mail", False, 80),
+    ("c2Name", "帳款／財務人員", False, 40), ("c2Title", "帳款／財務人員職稱", False, 40),
+    ("c2Tel", "帳款／財務人員電話", False, 30), ("c2Email", "帳款／財務人員 E-mail", False, 80),
+    ("sales", "百鮮業務窗口", False, 40), ("remark", "備註", False, 500),
+]
+CF_CATS = ["加工廠", "代工服務", "餐飲", "盤商", "出口商", "其他"]
 FILE_RE = re.compile(r"^[\w-]+\.(svg|docx|xlsx|pdf|png|jpg)$")
+
+
+DM_ENTRY = {
+    "cat": "system", "order": 5, "owner": "業務助理", "confirmed": False,
+    "title": "DM／型錄下載（可傳給客戶）",
+    "answer": "百鮮的 DM 與型錄 PDF，可直接下載，也可以把下載網址傳給客戶（客戶不用登入就能開啟）：\n\n"
+              "・公司簡介：公司簡介 DM（中文，8 頁）— 公司簡介、服務項目、六大優勢、產品與口味研發範例\n"
+              "・公司型錄：公司型錄（中英文，23 頁）— 國際認證、ODM／OEM 客製服務、包裝型式、廠房設備、各系列產品\n"
+              "・產品型錄：常規產品型錄（2 頁）— 湯頭、素食、辛香料調味、御膳系列的品項與包裝規格\n"
+              "・東南亞：東南亞香料系列 DM（1 頁）— 泰式辣椒、薑黃粉、咖哩粉、南薑片等，規格旁留有報價欄",
+    "note": "按「複製客戶下載網址」可把網址貼到 LINE 或 Email 給客戶。這些檔案是公開的，拿到網址的人都能開啟。\n"
+            "報價仍依牌價與主管核定，DM 上的報價欄填寫前請先確認。",
+    "tags": ["DM", "型錄", "公司簡介", "產品型錄", "下載", "PDF", "東南亞", "EDM"],
+    "files": [{"file": k, "name": v, "public": True} for k, v in PUBLIC_FILES.items()],
+}
+CF_NOTE = "客戶可以直接線上填寫：把「線上填寫」的網址傳給客戶，客戶送出後，資料會出現在本系統右上角的「客戶資料表」，由業務助理在 NetSuite 建檔後標為已建檔。\n線上填寫沒有蓋發票章；需要用印時，請改用下方的 Word 檔。\n\n"
 
 
 def now_iso():
@@ -327,6 +368,9 @@ def create_app(test_config=None):
         out = dict(user=user_out(u), version=VERSION, channel=app.config["RELEASE"], roles=ROLES)
         if u.get("role") == "admin":
             out["openSugs"] = sum(1 for x in store.all("sugs") if x.get("status") != "done")
+        if RANK.get(u.get("role"), 0) >= RANK["editor"]:
+            out["newForms"] = sum(1 for x in store.all("forms") if x.get("status") != "done")
+        out["publicBase"] = app.config["BASE_URL"] or request.host_url.rstrip("/")
         return jsonify(out)
 
     @app.get("/api/entries")
@@ -350,6 +394,14 @@ def create_app(test_config=None):
                  note=str(body.get("note") or "").strip()[:20000], owner=str(body.get("owner") or "")[:40],
                  tags=[str(t).strip()[:40] for t in tags if str(t).strip()][:30],
                  confirmed=bool(body.get("confirmed")))
+        if "reviewMonths" in body:                # 定期確認：0＝不需要；3／6／12 個月
+            try:
+                m = int(body.get("reviewMonths") or 0)
+            except (TypeError, ValueError):
+                m = 0
+            e["reviewMonths"] = m if m in (3, 6, 12) else 0
+            if e["reviewMonths"] and not e.get("reviewedAt"):
+                e["reviewedAt"] = now_iso()[:10]
         if old is None:
             e["order"] = time.time() * 1000
         return e
@@ -376,6 +428,22 @@ def create_app(test_config=None):
         e["edits"] = (old.get("edits") or [])[-49:] + [{"at": e["updatedAt"], "by": e["updatedBy"]}]   # 每次編修都留日期與編修人
         store.put("entries", eid, e)
         log("修改條目", eid, e["title"])
+        return jsonify(entry=dict(e, id=eid))
+
+    @app.post("/api/entries/<eid>/review")
+    @need("editor")
+    def entry_review(u, eid):
+        """定期確認：按下表示「已逐項確認內容仍然正確」，重新起算下一次確認日。"""
+        e = store.get("entries", eid)
+        if not e:
+            abort(404, "找不到這筆條目，可能已被刪除")
+        if not e.get("reviewMonths"):
+            abort(400, "這個條目沒有設定定期確認")
+        e.pop("id", None)
+        e.update(reviewedAt=now_iso()[:10], reviewedBy=u.get("name", ""))
+        e["reviews"] = (e.get("reviews") or [])[-19:] + [{"at": now_iso(), "by": u.get("name", "")}]
+        store.put("entries", eid, e)
+        log("定期確認條目", eid, e.get("title", ""))
         return jsonify(entry=dict(e, id=eid))
 
     @app.delete("/api/entries/<eid>")
@@ -475,6 +543,91 @@ def create_app(test_config=None):
                 for x in store.all("notes")]
         log("查看全部備註", "", "%d 筆" % len(rows))
         return jsonify(notes=sorted(rows, key=lambda x: x["at"], reverse=True))
+
+    # ------------------------------------------------------------ 公開：DM 下載、客戶基本資料表線上填寫（不用登入）
+    @app.get("/dl/<name>")
+    def public_file(name):
+        if name not in PUBLIC_FILES or not os.path.isfile(os.path.join(PUBLIC_DIR, name)):
+            abort(404, "找不到檔案")
+        resp = send_from_directory(PUBLIC_DIR, name, max_age=3600, as_attachment=bool(request.args.get("dl")),
+                                   download_name=PUBLIC_FILES[name])
+        return resp
+
+    form_hits = {}
+
+    def cf_page(values=None, errors=None, done=None, code=200):
+        return render_template("custform.html", fields=CF_FIELDS, cats=CF_CATS, v=values or {}, errors=errors or [],
+                               done=done, today=now_iso()[:10]), code
+
+    @app.get("/form/customer")
+    def cust_form():
+        return cf_page()
+
+    @app.post("/form/customer")
+    def cust_form_submit():
+        ip = (request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0]).strip()[:60]
+        now = time.time()
+        hits = form_hits.setdefault(ip, [])
+        hits[:] = [x for x in hits if now - x < 3600]
+        f = request.form
+        v = {k: re.sub(r"[\x00-\x08\x0b-\x1f]", "", (f.get(k) or "")).strip()[:n] for k, _, _, n in CF_FIELDS}
+        if f.get("website2"):                        # 機器人才會填的隱藏欄位：假裝成功，不存
+            return cf_page(done="—")
+        if len(hits) >= 10:
+            return cf_page(v, ["送出次數太多，請稍後再試，或直接與百鮮業務聯絡。"], code=429)
+        errors = ["請填寫「%s」" % label for k, label, req, _ in CF_FIELDS if req and not v[k]]
+        if v["category"] and v["category"] not in CF_CATS:
+            errors.append("客戶分類不正確")
+        if v["taxId"] and not re.fullmatch(r"\d{8}", v["taxId"]):
+            errors.append("統一編號應為 8 位數字")
+        if not f.get("agree"):
+            errors.append("請勾選確認以上資料正確")
+        if errors:
+            return cf_page(v, errors, code=400)
+        hits.append(now)
+        fid = "CF" + datetime.now(TPE).strftime("%y%m%d") + "-" + secrets.token_hex(2).upper()
+        store.put("forms", fid, dict(v, at=now_iso(), status="new", ip=ip))
+        store.add_log({"at": now_iso(), "eid": "", "name": "（客戶線上填寫）", "action": "客戶基本資料表送出",
+                       "target": fid, "detail": v["name"][:80]})
+        return cf_page(done=fid)
+
+    def form_out(x):
+        o = {k: x.get(k, "") for k, _, _, _ in CF_FIELDS}
+        o.update(id=x["id"], at=x.get("at", ""), status=x.get("status") or "new", custNo=x.get("custNo", ""),
+                 doneBy=x.get("doneBy", ""), doneAt=x.get("doneAt", ""))
+        return o
+
+    @app.get("/api/forms")
+    @need("editor")
+    def forms_list(u):
+        rows = sorted((form_out(x) for x in store.all("forms")), key=lambda x: x["at"], reverse=True)
+        return jsonify(forms=rows, fields=[[k, label] for k, label, _, _ in CF_FIELDS])
+
+    @app.post("/api/forms/<fid>")
+    @need("editor")
+    def form_set(u, fid):
+        x = store.get("forms", fid)
+        if not x:
+            abort(404, "找不到這筆資料")
+        body = request.get_json(silent=True) or {}
+        if body.get("status") not in ("new", "done"):
+            abort(400, "狀態不正確")
+        x["status"] = body["status"]
+        x["custNo"] = str(body.get("custNo") or "").strip()[:30]
+        x["doneBy"], x["doneAt"] = (u.get("name", ""), now_iso()) if x["status"] == "done" else ("", "")
+        store.put("forms", fid, x)
+        log("客戶資料表標為已建檔" if x["status"] == "done" else "客戶資料表改回未建檔", fid, x.get("name", ""))
+        return jsonify(form=form_out(store.get("forms", fid)))
+
+    @app.delete("/api/forms/<fid>")
+    @need("admin")
+    def form_del(u, fid):
+        x = store.get("forms", fid)
+        if not x:
+            abort(404, "找不到這筆資料")
+        store.delete("forms", fid)
+        log("刪除客戶資料表", fid, x.get("name", ""))
+        return jsonify(ok=True)
 
     @app.get("/files/<name>")
     def files(name):
@@ -613,6 +766,21 @@ def create_app(test_config=None):
                           {"file": "nda-template-en.docx", "name": "NDA Template (English).docx"}]
             store.put("entries", "d01", e)
             print("migrated d01 files")
+        if not store.get("entries", "d03"):      # v1.5：DM／型錄下載（公開網址可傳給客戶）
+            store.put("entries", "d03", dict(DM_ENTRY, updatedAt=now_iso(), updatedBy="系統", createdAt=now_iso(), edits=[]))
+            print("migrated d03")
+        c = store.get("entries", "d02")          # v1.5：客戶基本資料表多一個線上填寫的網址
+        if c and not c.get("links"):
+            c["links"] = [{"url": "/form/customer", "label": "線上填寫客戶基本資料表"}]
+            if "線上填寫" not in (c.get("note") or ""):
+                c["note"] = CF_NOTE + (c.get("note") or "")
+            store.put("entries", "d02", c)
+            print("migrated d02 links")
+        pl = store.get("entries", "s13")         # v1.5：常規庫存品價格表每 3 個月要確認一次（Angie 2026-12-23）
+        if pl and "reviewMonths" not in pl:
+            pl.update(reviewMonths=3, reviewedAt="2026-12-22", reviewedBy="林奕君")
+            store.put("entries", "s13", pl)
+            print("migrated s13 review")
         if e:                                    # 說明文字跟著改（只換這兩句原文，已被改寫過就不動）
             note = e.get("note") or ""
             for old, new in (("範本為中英文對照的「保密切結書」", "範本為「保密切結書」，分中文版、英文版兩個檔"),

@@ -9,6 +9,7 @@
 - users：人員名單，文件 ID＝工號（大寫）
 - notes：個人備註，文件 ID＝工號__條目編號（只有本人與系統帳號看得到）
 - sugs：同仁對條目的建議／說明，給管理員參考後編修條目
+- forms：客戶線上填寫的「客戶基本資料表」
 - logs：操作記錄
 """
 import copy
@@ -21,7 +22,7 @@ class MemoryStore:
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._d = {"entries": {}, "users": {}, "notes": {}, "sugs": {}, "logs": []}
+        self._d = {"entries": {}, "users": {}, "notes": {}, "sugs": {}, "forms": {}, "logs": []}
 
     # ---- 通用 ----
     def all(self, kind):

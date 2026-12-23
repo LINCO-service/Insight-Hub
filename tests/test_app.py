@@ -253,3 +253,66 @@ def test_nda_two_files(app):
 def test_nda_note_migrated(app):
     n = app.store.get("entries", "d01")["note"]
     assert "中文版、英文版兩個檔" in n and "共 4 處底線" not in n
+
+
+def test_public_dm_and_entry(app):
+    c = app.test_client()                         # 沒登入
+    for name in ("linco-company-profile-zh.pdf", "linco-brochure-zh-en.pdf", "linco-product-catalog.pdf",
+                 "linco-southeast-asian-spices.pdf"):
+        r = c.get("/dl/" + name)
+        assert r.status_code == 200 and r.data[:4] == b"%PDF" and r.mimetype == "application/pdf"
+        assert "inline" in r.headers["Content-Disposition"]
+        assert "attachment" in c.get("/dl/" + name + "?dl=1").headers["Content-Disposition"]
+    assert c.get("/dl/nda-template-zh.docx").status_code == 404       # 內部檔案不能從公開網址拿
+    assert c.get("/dl/..%2Fcustomer-form.docx").status_code == 404
+    assert c.get("/files/nda-template-zh.docx").status_code == 401
+    v = login(app, "B002")
+    e = [x for x in v.get("/api/entries").get_json()["entries"] if x["id"] == "d03"][0]
+    assert len(e["files"]) == 4 and all(f["public"] for f in e["files"])
+    assert v.get("/api/me").get_json()["publicBase"].startswith("http")
+
+
+def test_customer_form_online(app):
+    c = app.test_client()                         # 客戶：不用登入
+    assert c.get("/form/customer").status_code == 200
+    ok = {"name": "測試食品行", "category": "餐飲", "stores": "3", "tel": "02-1234-5678", "closeDay": "25", "payDay": "10",
+          "bankAcct": "測試銀行 000-000", "c1Name": "王小明", "c1Tel": "0900-000-000", "agree": "1", "taxId": "12345678"}
+    r = c.post("/form/customer", data=dict(ok, name=""))
+    assert r.status_code == 400 and "客戶名稱" in r.get_data(as_text=True)
+    assert c.post("/form/customer", data=dict(ok, taxId="123")).status_code == 400
+    assert c.post("/form/customer", data={k: v for k, v in ok.items() if k != "agree"}).status_code == 400
+    assert c.post("/form/customer", data=dict(ok, website2="spam")).status_code == 200
+    assert app.store.count("forms") == 0          # 機器人欄位有填：不存
+    r = c.post("/form/customer", data=ok)
+    assert r.status_code == 200 and "資料已送出" in r.get_data(as_text=True) and app.store.count("forms") == 1
+    assert c.get("/api/forms").status_code == 401
+    assert login(app, "B002").get("/api/forms").status_code == 403    # 檢視者看不到客戶資料
+    e = login(app, "B001")
+    assert e.get("/api/me").get_json()["newForms"] == 1
+    row = e.get("/api/forms").get_json()["forms"][0]
+    assert row["name"] == "測試食品行" and row["bankAcct"] and row["status"] == "new" and "ip" not in row
+    j = e.post("/api/forms/" + row["id"], json={"status": "done", "custNo": "0001234"}, headers=H).get_json()["form"]
+    assert j["status"] == "done" and j["custNo"] == "0001234" and j["doneBy"] == "編輯者"
+    assert e.delete("/api/forms/" + row["id"], headers=H).status_code == 403
+    assert login(app, "A021").delete("/api/forms/" + row["id"], headers=H).status_code == 200
+    d02 = [x for x in e.get("/api/entries").get_json()["entries"] if x["id"] == "d02"][0]
+    assert d02["links"][0]["url"] == "/form/customer" and "線上填寫" in d02["note"]
+    for _ in range(10):
+        c.post("/form/customer", data=ok)
+    assert c.post("/form/customer", data=ok).status_code == 429       # 同一來源一小時最多 10 筆
+
+
+def test_periodic_review(app):
+    s13 = app.store.get("entries", "s13")
+    assert s13["reviewMonths"] == 3 and s13["reviewedAt"] == "2026-12-22"
+    assert login(app, "B002").post("/api/entries/s13/review", headers=H).status_code == 403
+    e = login(app, "B001")
+    j = e.post("/api/entries/s13/review", headers=H).get_json()["entry"]
+    assert j["reviewedBy"] == "編輯者" and len(j["reviews"]) == 1 and j["reviewedAt"] >= "2026-12-23"
+    assert e.post("/api/entries/f01/review", headers=H).status_code == 400
+    old = app.store.get("entries", "f01")
+    body = {"cat": old["cat"], "title": old["title"], "answer": old["answer"], "tags": old["tags"], "reviewMonths": 6}
+    j = e.put("/api/entries/f01", json=body, headers=H).get_json()["entry"]
+    assert j["reviewMonths"] == 6 and j["reviewedAt"]
+    body.pop("reviewMonths")
+    assert e.put("/api/entries/s13", json=dict(body, title="x"), headers=H).get_json()["entry"]["reviewMonths"] == 3

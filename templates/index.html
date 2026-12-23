@@ -96,6 +96,14 @@ select.mini{padding:3px 6px;border:1px solid var(--line);border-radius:6px;backg
 .edlog{font-size:12.5px;color:var(--muted)}
 .edlog summary{cursor:pointer}
 .edlog div{padding-left:14px}
+.rv{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.rv.due{border-color:var(--pending);background:var(--pending-soft);color:var(--pending);font-weight:500}
+.rv .btn.danger{color:var(--ink)}
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filebox.col{flex-direction:column;align-items:flex-start}
+.kv{display:grid;grid-template-columns:11em 1fr;gap:4px 12px;font-size:14.5px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;white-space:pre-wrap;word-break:break-word}
+@media (max-width:520px){.kv{grid-template-columns:1fr}.kv dd{margin-bottom:6px}}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:8px;padding:28px;text-align:center;color:var(--muted)}
 
 .tw{overflow:auto;max-height:min(calc(100vh - 230px),720px);margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
@@ -154,6 +162,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
 </div>
 
+<div id="vForms" hidden>
+  <div class="wrap one">
+    <main>
+      <div class="panel"><h2>客戶資料表（客戶線上填寫）</h2>
+        <p>客戶從「線上填寫」網址送出的客戶基本資料表。請在 NetSuite 建立客戶資料後，按「查看」標為已建檔。</p>
+        <div class="frow" id="formLink"></div></div>
+      <div class="tabs" id="formTabs"></div>
+      <p class="status" id="fStatus" role="status"></p>
+      <div id="formBody"></div>
+    </main>
+  </div>
+</div>
+
 <div id="vAdmin" hidden>
   <div class="wrap one">
     <main>
@@ -175,6 +196,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <label>對客戶的回覆／說明（{年資} 會自動換成成立至今的年數；「・類別：內容」會變色塊；「| 欄 | 欄 |」會變表格）<textarea id="fAnswer"></textarea></label>
     <label>內部備註（不對客戶說）<textarea id="fNote" style="min-height:70px"></textarea></label>
     <label>關鍵字（用逗號分開）<input type="text" id="fTags"></label>
+    <label>定期確認（到期會在條目上提醒，由編輯者或管理員確認內容仍正確）<select id="fReview"><option value="0">不需要</option><option value="3">每 3 個月</option><option value="6">每 6 個月</option><option value="12">每 12 個月</option></select></label>
     <label class="chk"><input type="checkbox" id="fConfirmed">內容已由主管確認，可直接對客戶使用</label>
     <p class="ferr" id="fErr" role="alert"></p>
     <div class="foot">
@@ -204,6 +226,22 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
+<dialog id="fdlg" aria-labelledby="fdTitle">
+  <div class="form">
+    <h3 id="fdTitle">客戶基本資料表</h3>
+    <dl class="kv" id="fdBody"></dl>
+    <label>NetSuite 客戶編號（建檔後填，可不填）<input type="text" id="fdNo" maxlength="30" autocomplete="off"></label>
+    <p class="ferr" id="fdErr" role="alert"></p>
+    <div class="foot">
+      <button class="btn danger" type="button" id="fdDel">刪除</button>
+      <span class="sp"></span>
+      <button class="btn" type="button" id="fdPrint">列印</button>
+      <button class="btn" type="button" id="fdClose">關閉</button>
+      <button class="btn primary" type="button" id="fdDone">標為已建檔</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="udlg" aria-labelledby="uTitle">
   <form class="form" id="uform">
     <h3 id="uTitle">新增人員</h3>
@@ -229,7 +267,8 @@ var CATS=[{id:"company",name:"公司背景"},{id:"service",name:"服務項目"},
 var OWNERS=["業務","業務助理","研發技術部","品質部","廠務部","行銷設計","管理部","主管"];
 var ROLES={admin:"管理員",editor:"編輯者",viewer:"檢視者"},RANK={viewer:1,editor:2,admin:3};
 var rows=[],loaded=false,editId=null,delArmed=false,me=null,view="kb",atab="users",preview="";
-var state={q:"",cat:"all",pending:false,mine:false},users=[],logs=[],tstate={};
+var state={q:"",cat:"all",pending:false,mine:false,due:false},users=[],logs=[],tstate={};
+var pubBase="",forms=[],formFields=[],newForms=0,formAll=false,curForm=null;
 var myNotes={},mySugs=[],sugs=[],allNotes=[],openSugs=0,sugAll=false,nSaveFn=null;
 function $(i){return document.getElementById(i)}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
@@ -237,6 +276,14 @@ function btn(text,cls,fn){var b=el("button","btn "+(cls||""),text);b.type="butto
 function catName(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i].name;return "其他"}
 function catIdx(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return i;return 99}
 function fill(t){return String(t||"").split("{年資}").join(String(new Date().getFullYear()-1988))}
+/* 定期確認：下一次確認日＝上次確認日＋N 個月 */
+function nextReview(r){
+  if(!r.reviewMonths||!r.reviewedAt)return null;
+  var p=String(r.reviewedAt).slice(0,10).split("-"),d=new Date(+p[0],+p[1]-1+(+r.reviewMonths),+p[2]);
+  function z(n){return (n<10?"0":"")+n}
+  return {date:d,text:d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())};
+}
+function isDue(r){var n=nextReview(r);return !!n&&n.date.getTime()<=Date.now()}
 function fmtAt(t){
   t=String(t||"");if(t.indexOf("T")<0)return t.slice(0,16);
   var d=new Date(t);if(isNaN(d))return t;
@@ -338,6 +385,7 @@ function matches(r){
   if(state.cat!=="all"&&r.cat!==state.cat)return false;
   if(state.pending&&can("admin")&&r.confirmed)return false;
   if(state.mine&&!myNotes[r.id])return false;
+  if(state.due&&!(can("editor")&&isDue(r)))return false;
   var q=state.q.trim().toLowerCase();
   if(!q)return true;
   var hay=fill([r.title,r.answer,r.note,r.owner,(r.tags||[]).join(" ")].join(" ")).toLowerCase();
@@ -350,15 +398,16 @@ function renderNav(){
   function add(id,name,n,cls){
     var b=el("button",cls||"");b.type="button";
     b.appendChild(el("span","",name));b.appendChild(el("span","n","（"+n+"）"));
-    var on=cls==="pend"?state.pending:cls==="my"?state.mine:(state.cat===id);
+    var on=cls==="pend"?state.pending:cls==="my"?state.mine:cls==="due"?state.due:(state.cat===id);
     b.setAttribute("aria-pressed",on?"true":"false");
-    b.addEventListener("click",function(){if(cls==="pend")state.pending=!state.pending;else if(cls==="my")state.mine=!state.mine;else state.cat=id;render()});
+    b.addEventListener("click",function(){if(cls==="pend")state.pending=!state.pending;else if(cls==="my")state.mine=!state.mine;else if(cls==="due")state.due=!state.due;else state.cat=id;render()});
     nav.appendChild(b);
   }
   add("all","全部",rows.length);
   CATS.forEach(function(c){add(c.id,c.name,rows.filter(function(r){return r.cat===c.id}).length)});
   nav.appendChild(el("hr"));
   add("my","只看我有備註的",rows.filter(function(r){return myNotes[r.id]}).length,"my");
+  if(can("editor")){var nd=rows.filter(isDue).length;if(nd||state.due)add("due","到期要定期確認的",nd,"due")}
   /* 「只看待確認」只給管理員；待確認的條目本身仍在各分類裡，所有人都看得到 */
   if(can("admin"))add("pend","只看待確認",rows.filter(function(r){return !r.confirmed}).length,"pend");
 }
@@ -381,9 +430,16 @@ function renderItem(r){
   fl=fl.filter(function(f){return f&&/^[\w-]+\.(docx|xlsx|pdf)$/.test(f.file||"")});
   if(fl.length){
     var fb=el("div","filebox");
-    fl.forEach(function(f){var fn=f.name||f.file,a=el("a","btn","下載："+fn);a.href="/files/"+f.file+"?name="+encodeURIComponent(fn);fb.appendChild(a)});
+    fl.forEach(function(f){var fn=f.name||f.file,a=el("a","btn","下載："+fn);
+      if(f.public){a.href="/dl/"+f.file+"?dl=1";var row=el("div","frow");row.appendChild(a);row.appendChild(copyBtn("複製客戶下載網址",pubBase+"/dl/"+f.file));fb.appendChild(row)}
+      else{a.href="/files/"+f.file+"?name="+encodeURIComponent(fn);fb.appendChild(a)}});
+    if(fl.some(function(f){return f.public}))fb.classList.add("col");
     it.appendChild(fb);
   }
+  (r.links||[]).forEach(function(l){
+    if(!l||!/^\/[\w\/-]+$/.test(l.url||""))return;
+    var row=el("div","frow"),a=el("a","btn","開啟："+(l.label||l.url));a.href=l.url;a.target="_blank";a.rel="noopener";
+    row.appendChild(a);row.appendChild(copyBtn("複製網址給客戶",pubBase+l.url));it.appendChild(row)});
   var mn=myNotes[r.id];
   if(mn){var mb=el("div");mb.appendChild(el("div","lab","我的備註"));var md=el("div","mine");linkify(md,mn.text);mb.appendChild(md);it.appendChild(mb)}
   var ms=mySugs.filter(function(x){return x.entry===r.id});
@@ -411,6 +467,15 @@ function renderItem(r){
       return api("PUT","/api/entries/"+r.id+"/note",{text:t}).then(function(j){if(j.note)myNotes[r.id]=j.note;else delete myNotes[r.id];render()})})}));
   if(can("editor"))acts.appendChild(btn("編輯","small",function(){openForm(r)}));
   m.appendChild(acts);it.appendChild(m);
+  var nr=nextReview(r);
+  if(nr){
+    var due=isDue(r),rv=el("div","rv"+(due?" due":""));
+    rv.appendChild(el("span","",(due?"已到定期確認日（"+nr.text+"），請逐項確認內容是否仍正確。":"每 "+r.reviewMonths+" 個月確認一次，下次："+nr.text)+"　上次確認："+r.reviewedAt+(r.reviewedBy?" "+r.reviewedBy:"")));
+    if(can("editor"))rv.appendChild(twoStep(due?"已確認，內容正確":"現在確認",function(){
+      api("POST","/api/entries/"+r.id+"/review").then(function(j){for(var i=0;i<rows.length;i++)if(rows[i].id===j.entry.id)rows[i]=j.entry;render()})
+        .catch(function(e){setStatus(e.message,true)})}));
+    it.appendChild(rv);
+  }
   if(r.updatedAt){
     var eds=(r.edits||[]).slice().reverse(),line="最後編修："+fmtAt(r.updatedAt)+(r.updatedBy?"　"+r.updatedBy:"");
     if(eds.length){var dt=el("details","edlog"),sm=el("summary","",line+"　｜　編修記錄（"+eds.length+"）");dt.appendChild(sm);
@@ -442,7 +507,7 @@ function loadEntries(){
 }
 function readForm(){
   return {cat:$("fCat").value,owner:$("fOwner").value,title:$("fTitle").value.trim(),answer:$("fAnswer").value.trim(),
-    note:$("fNote").value.trim(),tags:$("fTags").value.split(/[,，、]/).map(function(s){return s.trim()}).filter(Boolean),confirmed:$("fConfirmed").checked};
+    note:$("fNote").value.trim(),tags:$("fTags").value.split(/[,，、]/).map(function(s){return s.trim()}).filter(Boolean),confirmed:$("fConfirmed").checked,reviewMonths:+$("fReview").value};
 }
 function openForm(r){
   editId=r?r.id:null;delArmed=false;
@@ -450,7 +515,7 @@ function openForm(r){
   $("dlgTitle").textContent=editId?"編輯條目":"新增條目";
   $("fCat").value=v.cat||"faq";$("fOwner").value=OWNERS.indexOf(v.owner)>=0?v.owner:"業務";
   $("fTitle").value=v.title||"";$("fAnswer").value=v.answer||"";$("fNote").value=v.note||"";
-  $("fTags").value=(v.tags||[]).join("，");$("fConfirmed").checked=!!v.confirmed;
+  $("fTags").value=(v.tags||[]).join("，");$("fConfirmed").checked=!!v.confirmed;$("fReview").value=String(v.reviewMonths||0);
   $("fErr").textContent="";$("delBtn").textContent="刪除";$("delBtn").style.display=(editId&&can("admin"))?"":"none";
   $("dlg").showModal();
 }
@@ -472,6 +537,12 @@ $("delBtn").addEventListener("click",function(){
   api("DELETE","/api/entries/"+editId).then(function(){rows=rows.filter(function(r){return r.id!==editId});$("dlg").close();render()})
     .catch(function(e){$("fErr").textContent=e.message});
 });
+function copyBtn(label,text){
+  var b=btn(label,"",function(){
+    navigator.clipboard.writeText(text).then(function(){b.textContent="已複製";setTimeout(function(){b.textContent=label},1500)})
+      .catch(function(e){window.prompt("請手動複製這個網址：",text)});
+  });return b;
+}
 function openText(title,hint,val,fn){
   $("nTitle").textContent=title;$("nHint").textContent=hint;$("nText").value=val||"";$("nErr").textContent="";nSaveFn=fn;$("ndlg").showModal();$("nText").focus();
 }
@@ -676,13 +747,74 @@ function drawNotes(body){
 }
 function loadSugs(){return api("GET","/api/admin/sugs").then(function(j){sugs=j.sugs;openSugs=sugs.filter(function(y){return y.status!=="done"}).length;renderWho();if(view==="admin"&&atab==="sugs")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
 function loadNotes(){return api("GET","/api/admin/notes").then(function(j){allNotes=j.notes;if(view==="admin"&&atab==="notes")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
+/* ---------------- 客戶資料表（線上填寫的結果） ---------------- */
+function fSt(t,err){var s=$("fStatus");s.textContent=t||"";s.className="status"+(err?" err":"")}
+function loadForms(){return api("GET","/api/forms").then(function(j){forms=j.forms;formFields=j.fields;
+  newForms=forms.filter(function(x){return x.status!=="done"}).length;renderWho();if(view==="forms")drawForms()}).catch(function(e){fSt(e.message,true)})}
+function drawForms(){
+  var fl=$("formLink");fl.textContent="";
+  var a=el("a","btn","開啟線上填寫頁");a.href="/form/customer";a.target="_blank";a.rel="noopener";fl.appendChild(a);
+  fl.appendChild(copyBtn("複製網址給客戶",pubBase+"/form/customer"));
+  var open=forms.filter(function(x){return x.status!=="done"}),tabs=$("formTabs");tabs.textContent="";
+  [[false,"未建檔（"+open.length+"）"],[true,"全部（"+forms.length+"）"]].forEach(function(p){
+    var b=btn(p[1],"small",function(){formAll=p[0];drawForms()});b.setAttribute("aria-pressed",formAll===p[0]?"true":"false");tabs.appendChild(b)});
+  dataTable("forms",$("formBody"),[
+    {label:"送出時間",text:function(x){return x.at}},{label:"編號",text:function(x){return x.id}},
+    {label:"客戶名稱",text:function(x){return x.name}},
+    {label:"分類",text:function(x){return x.category+(x.category==="餐飲"&&x.stores?"（"+x.stores+" 間店）":"")+(x.category==="其他"&&x.categoryOther?"："+x.categoryOther:"")}},
+    {label:"統一編號",text:function(x){return x.taxId}},{label:"聯絡人",text:function(x){return x.c1Name}},
+    {label:"連絡電話",text:function(x){return x.c1Tel}},{label:"百鮮業務",text:function(x){return x.sales}},
+    {label:"狀態",text:function(x){return x.status==="done"?"已建檔"+(x.custNo?"　"+x.custNo:""):"未建檔"}},
+    {label:"操作",nosort:true,text:function(){return ""},node:function(x){return btn("查看","small",function(){openFormRow(x)})}}
+  ],formAll?forms:open);
+}
+function formPairs(x){
+  var ps=[["送出編號",x.id],["送出時間",x.at]];
+  formFields.forEach(function(f){ps.push([f[1],x[f[0]]||""])});
+  if(x.status==="done")ps.push(["建檔",x.doneBy+"　"+x.doneAt+(x.custNo?"　客戶編號 "+x.custNo:"")]);
+  return ps;
+}
+function openFormRow(x){
+  curForm=x;var b=$("fdBody");b.textContent="";
+  formPairs(x).forEach(function(p){b.appendChild(el("dt","",p[0]));b.appendChild(el("dd","",p[1]||"—"))});
+  $("fdNo").value=x.custNo||"";$("fdErr").textContent="";
+  $("fdDone").textContent=x.status==="done"?"改回未建檔":"標為已建檔";
+  $("fdDel").style.display=can("admin")?"":"none";$("fdDel").textContent="刪除";$("fdDel").dataset.armed="";
+  $("fdlg").showModal();
+}
+$("fdClose").addEventListener("click",function(){$("fdlg").close()});
+$("fdDone").addEventListener("click",function(){
+  if(!curForm)return;
+  api("POST","/api/forms/"+curForm.id,{status:curForm.status==="done"?"new":"done",custNo:$("fdNo").value.trim()}).then(function(j){
+    for(var i=0;i<forms.length;i++)if(forms[i].id===j.form.id)forms[i]=j.form;
+    newForms=forms.filter(function(x){return x.status!=="done"}).length;$("fdlg").close();fSt("已更新："+j.form.name);drawForms();renderWho();
+  }).catch(function(e){$("fdErr").textContent=e.message});
+});
+$("fdDel").addEventListener("click",function(){
+  if(!curForm)return;var d=$("fdDel");
+  if(!d.dataset.armed){d.dataset.armed="1";d.textContent="再按一次確定刪除";return}
+  api("DELETE","/api/forms/"+curForm.id).then(function(){forms=forms.filter(function(x){return x.id!==curForm.id});
+    newForms=forms.filter(function(x){return x.status!=="done"}).length;$("fdlg").close();fSt("已刪除");drawForms();renderWho();
+  }).catch(function(e){$("fdErr").textContent=e.message});
+});
+$("fdPrint").addEventListener("click",function(){
+  if(!curForm)return;
+  var w=window.open("","_blank");if(!w){$("fdErr").textContent="瀏覽器擋住了列印視窗，請允許彈出視窗後再試。";return}
+  var d=w.document;d.title="客戶基本資料表 "+curForm.name;
+  var st=d.createElement("style");st.textContent="body{font-family:'Microsoft JhengHei',sans-serif;margin:24px;font-size:14px}h1{font-size:20px}table{border-collapse:collapse;width:100%}td{border:1px solid #666;padding:6px 10px;vertical-align:top}td:first-child{width:11em;background:#f1f1f1}p{margin-top:28px}";
+  d.head.appendChild(st);
+  var h=d.createElement("h1");h.textContent="百鮮企業有限公司　客戶基本資料表";d.body.appendChild(h);
+  var t=d.createElement("table");formPairs(curForm).forEach(function(p){var tr=d.createElement("tr"),a=d.createElement("td"),b=d.createElement("td");a.textContent=p[0];b.textContent=p[1];b.style.whiteSpace="pre-wrap";tr.appendChild(a);tr.appendChild(b);t.appendChild(tr)});
+  d.body.appendChild(t);var p=d.createElement("p");p.textContent="客戶簽章（發票章）：";d.body.appendChild(p);
+  setTimeout(function(){w.print()},200);
+});
 function loadUsers(){return api("GET","/api/admin/users").then(function(j){users=j.users;if(view==="admin"&&atab==="users")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
 function loadLogs(){return api("GET","/api/admin/logs").then(function(j){logs=j.logs;if(view==="admin"&&atab==="logs")renderAdmin()}).catch(function(e){aStatus(e.message,true)})}
 
 /* ---------------- 畫面切換與啟動 ---------------- */
 function show(v){
-  view=v;$("vKb").hidden=v!=="kb";$("vAdmin").hidden=v!=="admin";
-  if(v==="admin"){renderAdmin();loadUsers();loadSugs()}else render();
+  view=v;$("vKb").hidden=v!=="kb";$("vAdmin").hidden=v!=="admin";$("vForms").hidden=v!=="forms";
+  if(v==="admin"){renderAdmin();loadUsers();loadSugs()}else if(v==="forms"){drawForms();loadForms()}else render();
   renderWho();
 }
 function renderWho(){
@@ -691,11 +823,13 @@ function renderWho(){
   if(me.role==="admin"){
     var s=el("select","mini");s.setAttribute("aria-label","預覽其他角色看到的畫面");
     [["","以管理員檢視"],["editor","預覽：編輯者"],["viewer","預覽：檢視者"]].forEach(function(p){var o=el("option","",p[1]);o.value=p[0];if(p[0]===preview)o.selected=true;s.appendChild(o)});
-    s.addEventListener("change",function(){preview=s.value;if(preview&&view==="admin")show("kb");else{render();renderWho()}});
+    s.addEventListener("change",function(){preview=s.value;if(preview&&view!=="kb")show("kb");else{render();renderWho()}});
     w.appendChild(s);
     if(!preview){var b=btn(view==="admin"?"回到智庫":"管理","small",function(){show(view==="admin"?"kb":"admin")});
       if(view!=="admin"&&openSugs>0)b.appendChild(el("span","dot",String(openSugs)));w.appendChild(b)}
   }
+  if(RANK[role()]>=2){var fb2=btn(view==="forms"?"回到智庫":"客戶資料表","small",function(){show(view==="forms"?"kb":"forms")});
+    if(view!=="forms"&&newForms>0)fb2.appendChild(el("span","dot",String(newForms)));w.appendChild(fb2)}
   var out=el("a","btn small","登出");out.href="/logout";w.appendChild(out);
 }
 $("brand").addEventListener("click",function(){show("kb")});
@@ -704,7 +838,7 @@ $("brand").addEventListener("click",function(){show("kb")});
   OWNERS.forEach(function(n){var o=el("option","",n);o.value=n;$("fOwner").appendChild(o)});
   for(var k in ROLES){var o=el("option","",ROLES[k]);o.value=k;$("uRole").appendChild(o)}
   api("GET","/api/me").then(function(j){
-    me=j.user;openSugs=j.openSugs||0;
+    me=j.user;openSugs=j.openSugs||0;newForms=j.newForms||0;pubBase=j.publicBase||location.origin;
     var v=$("ver");v.textContent=(j.channel==="prod"?"":"測試版 ")+j.version;if(j.channel==="prod")v.className="ver prod";
     renderWho();return loadEntries();
   }).catch(function(e){setStatus(e.message,true)});

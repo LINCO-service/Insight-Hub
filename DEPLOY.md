@@ -1,7 +1,7 @@
 # 百鮮智庫（Insight-Hub）｜部署說明（固定放這裡，不用回對話找）
 
 - **正式版：v1.2**（2026/12/22 上線）— 正式網址：https://linco-insight-hub-6cjnstq6va-de.a.run.app
-- **測試版：v1.4**（2026/12/23，打樣流程圖預覽＋點開全版；NDA 範本分中文版、英文版兩個檔）— 測試網址：https://test---linco-insight-hub-6cjnstq6va-de.a.run.app
+- **測試版：v1.5**（2026/12/23，含 v1.3 打樣流程圖預覽、v1.4 NDA 中英兩檔、v1.5 DM 公開下載＋客戶基本資料表線上填寫＋價格表每 3 個月確認）— 測試網址：https://test---linco-insight-hub-6cjnstq6va-de.a.run.app
 - 可以退回的舊版：尚無
 
 **測試版和正式版的關係**
@@ -111,3 +111,8 @@ A、B 做完後跟 Claude 說一聲，Claude 會再推一次。到 repo 的 Acti
 
 ## 五、附件與流程圖
 流程圖（svg）與表單（docx）放在 repo 的 `files/` 資料夾，只有登入的人能開。要換檔或新增附件，把檔案給 Claude，由 Claude 放進去後部署。
+
+## 六、不用登入就能開的網址（上線後才會在正式網址生效）
+- DM／型錄：`正式網址/dl/檔名.pdf`，只有 `app.py` 的 `PUBLIC_FILES` 列出的檔案是公開的，檔案放在 `files/public/`。要新增或更換 DM，把檔案給 Claude。
+- 客戶基本資料表線上填寫：`正式網址/form/customer`。客戶送出的資料存在資料庫，登入後在右上角「客戶資料表」查看（編輯者以上），檢視者看不到。
+- 其他頁面與附件（NDA、流程圖等）仍然要登入才能看。

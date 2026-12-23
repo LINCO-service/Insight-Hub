@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>客戶基本資料表｜百鮮企業有限公司</title>
+<style>
+:root{--bg:#f1f4f3;--surface:#fff;--ink:#14221e;--muted:#5a6a65;--line:#cfd8d4;--accent:#0d6b5a;--danger:#b3261e;--soft:#e2f0ec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:16px;line-height:1.6}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+header{margin-bottom:16px}
+h1{font-size:22px;margin:0 0 4px}
+header p{margin:0;color:var(--muted);font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 12px;padding-left:8px;border-left:4px solid var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.full{grid-column:1/-1}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+label b{color:var(--danger);font-weight:700}
+input[type=text],input[type=tel],input[type=email],textarea{font:inherit;color:var(--ink);padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
+textarea{min-height:90px;resize:vertical}
+fieldset{border:0;padding:0;margin:0}
+legend{font-size:14px;color:var(--muted);padding:0;margin-bottom:6px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:8px 12px;color:var(--ink);font-size:15px;cursor:pointer}
+.opts input:checked+span{font-weight:700;color:var(--accent)}
+.sub{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.sub label{flex:1 1 200px}
+.err{background:#fdecea;border:1px solid var(--danger);color:var(--danger);border-radius:8px;padding:12px 16px;margin-bottom:14px}
+.err ul{margin:4px 0 0;padding-left:20px}
+.chk{flex-direction:row;align-items:flex-start;gap:8px;color:var(--ink);font-size:15px}
+.chk input{margin-top:5px}
+button{font:inherit;font-weight:700;width:100%;padding:14px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer;margin-top:14px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.done{text-align:center;padding:36px 18px}
+.done .no{font-size:22px;font-weight:700;letter-spacing:.04em;color:var(--accent)}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:18px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>客戶基本資料表</h1>
+  <p>百鮮企業有限公司 LINCO Enterprise Co., Ltd.</p>
+</header>
+{% if done %}
+<div class="card done" role="status">
+  <p>資料已送出，謝謝您。</p>
+  {% if done != "—" %}<p>送出編號</p><p class="no">{{ done }}</p>{% endif %}
+  <p>我們收到後會由業務人員與您聯絡。如需修改，請直接告知您的百鮮業務窗口。</p>
+</div>
+{% else %}
+{% if errors %}<div class="err" role="alert">請修正以下項目後再送出：<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="/form/customer" autocomplete="on">
+  <div class="hp" aria-hidden="true"><label>請勿填寫<input type="text" name="website2" tabindex="-1" autocomplete="off"></label></div>
+
+  <div class="card">
+    <h2>公司資料</h2>
+    <div class="grid">
+      <label class="full"><span>客戶名稱（中文） <b>＊必填</b></span><input type="text" name="name" maxlength="80" required value="{{ v.name }}"></label>
+      <fieldset class="full">
+        <legend>客戶分類 <b>＊必填</b></legend>
+        <div class="opts">
+          {% for c in cats %}<label><input type="radio" name="category" value="{{ c }}" required {% if v.category == c %}checked{% endif %}><span>{{ c }}</span></label>{% endfor %}
+        </div>
+        <div class="sub">
+          <label>餐飲業請填店數<input type="text" name="stores" maxlength="10" inputmode="numeric" placeholder="例如：5" value="{{ v.stores }}"></label>
+          <label>選「其他」請說明<input type="text" name="categoryOther" maxlength="40" value="{{ v.categoryOther }}"></label>
+        </div>
+      </fieldset>
+      <label class="full">發票抬頭<input type="text" name="invoiceTitle" maxlength="80" value="{{ v.invoiceTitle }}"></label>
+      <label>統一編號<input type="text" name="taxId" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" title="8 位數字" value="{{ v.taxId }}"></label>
+      <label>負責人<input type="text" name="owner" maxlength="40" value="{{ v.owner }}"></label>
+      <label><span>公司電話 <b>＊必填</b></span><input type="tel" name="tel" maxlength="30" required value="{{ v.tel }}"></label>
+      <label>傳真<input type="tel" name="fax" maxlength="30" value="{{ v.fax }}"></label>
+      <label>公司網址<input type="text" name="website" maxlength="120" value="{{ v.website }}"></label>
+      <label>E-mail<input type="email" name="email" maxlength="80" value="{{ v.email }}"></label>
+      <label>設立日期<input type="text" name="founded" maxlength="20" placeholder="例如：2015/03/01" value="{{ v.founded }}"></label>
+      <label>資本額<input type="text" name="capital" maxlength="30" value="{{ v.capital }}"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>地址</h2>
+    <div class="grid">
+      <label class="full">營利登記地址<input type="text" name="regAddr" maxlength="120" value="{{ v.regAddr }}"></label>
+      <label class="full">發票／帳單寄送地址<input type="text" name="billAddr" maxlength="120" value="{{ v.billAddr }}"></label>
+      <label class="full">送貨地址<input type="text" name="shipAddr" maxlength="120" value="{{ v.shipAddr }}"></label>
+      <label>收貨電話<input type="tel" name="shipTel" maxlength="30" value="{{ v.shipTel }}"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>結帳與匯款</h2>
+    <div class="grid">
+      <label><span>貴司每月結帳日期 <b>＊必填</b></span><input type="text" name="closeDay" maxlength="10" required placeholder="例如：25 日" value="{{ v.closeDay }}"></label>
+      <label><span>貴司每月匯款日期 <b>＊必填</b></span><input type="text" name="payDay" maxlength="10" required placeholder="例如：10 日" value="{{ v.payDay }}"></label>
+      <label class="full"><span>貴司匯款銀行帳號 <b>＊必填</b></span><input type="text" name="bankAcct" maxlength="60" required placeholder="銀行、分行與帳號（供對帳用）" autocomplete="off" value="{{ v.bankAcct }}"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>聯絡人</h2>
+    <div class="grid">
+      <label><span>聯絡人 <b>＊必填</b></span><input type="text" name="c1Name" maxlength="40" required value="{{ v.c1Name }}"></label>
+      <label>職稱<input type="text" name="c1Title" maxlength="40" value="{{ v.c1Title }}"></label>
+      <label><span>連絡電話 <b>＊必填</b></span><input type="tel" name="c1Tel" maxlength="30" required value="{{ v.c1Tel }}"></label>
+      <label>E-mail<input type="email" name="c1Email" maxlength="80" value="{{ v.c1Email }}"></label>
+      <label>帳款／財務人員<input type="text" name="c2Name" maxlength="40" value="{{ v.c2Name }}"></label>
+      <label>職稱<input type="text" name="c2Title" maxlength="40" value="{{ v.c2Title }}"></label>
+      <label>連絡電話<input type="tel" name="c2Tel" maxlength="30" value="{{ v.c2Tel }}"></label>
+      <label>E-mail<input type="email" name="c2Email" maxlength="80" value="{{ v.c2Email }}"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>其他</h2>
+    <div class="grid">
+      <label class="full">與您聯絡的百鮮業務<input type="text" name="sales" maxlength="40" value="{{ v.sales }}"></label>
+      <label class="full">備註<textarea name="remark" maxlength="500">{{ v.remark }}</textarea></label>
+      <label class="full chk"><input type="checkbox" name="agree" value="1" required><span>以上資料正確，並同意提供給百鮮企業有限公司作為建立客戶資料與交易往來使用。</span></label>
+    </div>
+    <button type="submit">送出</button>
+  </div>
+</form>
+{% endif %}
+<footer>百鮮企業有限公司　電話 (02)2603-9933　傳真 (02)2603-1613　service@linco-food.com.tw</footer>
+</main>
+</body>
+</html>
