@@ -75,6 +75,15 @@ select.mini{padding:3px 6px;border:1px solid var(--line);border-radius:6px;backg
 .item a,.note a{color:var(--accent);text-decoration:underline;word-break:break-all}
 .flow{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
 .flow img{display:block;width:100%;min-width:900px}
+.flow.pv{position:relative;overflow:hidden;max-height:240px;cursor:zoom-in}
+.flow.pv img{min-width:0}
+.flow.pv::after{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.pvtip{position:absolute;right:10px;bottom:8px;z-index:1;background:var(--accent);color:var(--accent-ink);font-size:13px;border-radius:6px;padding:2px 12px}
+#idlg{width:calc(100vw - 16px);max-width:none;height:calc(100vh - 16px);max-height:none;overflow:hidden}
+#idlg[open]{display:flex;flex-direction:column}
+.ibar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.ibody{flex:1;overflow:auto;background:#fff}
+.ibody img{display:block;width:100%}
 .filebox{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--muted)}
 .tag{background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 8px}
@@ -177,6 +186,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
+<dialog id="idlg" aria-label="流程圖全圖">
+  <div class="ibar"><span>可上下左右捲動查看</span><button class="btn small" type="button" id="iClose">關閉</button></div>
+  <div class="ibody" id="iBody"><img id="iImg" alt=""></div>
+</dialog>
+
 <dialog id="ndlg" aria-labelledby="nTitle">
   <form class="form" id="nform">
     <h3 id="nTitle"></h3>
@@ -228,6 +242,12 @@ function fmtAt(t){
   var d=new Date(t);if(isNaN(d))return t;
   function p(n){return (n<10?"0":"")+n}
   return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
+/* 只顯示預覽、點一下展開全版的流程圖（Angie 2026-12-23：打樣流程） */
+var PREVIEW_IMGS=["sample-flow.svg"];
+function openImg(src,alt,w){
+  var im=$("iImg");im.src=src;im.alt=alt;im.style.minWidth=(w>0?Math.min(2400,w):1100)+"px";
+  $("idlg").showModal();$("iBody").scrollTop=0;$("iBody").scrollLeft=0;
 }
 function setStatus(t,err){var s=$("status");s.textContent=t;s.className="status"+(err?" err":"")}
 function role(){var r=me?me.role:"viewer";if(preview&&RANK[preview]<RANK[r])r=preview;return r}
@@ -349,7 +369,13 @@ function renderItem(r){
   it.appendChild(head);
   if(r.answer){it.appendChild(renderAns(fill(r.answer)))}
   if(r.note){var n=el("div");n.appendChild(el("div","lab","內部備註（不對客戶說）"));var nd=el("div","note");linkify(nd,fill(r.note));n.appendChild(nd);it.appendChild(n)}
-  if(r.img&&/^[\w-]+\.svg$/.test(r.img)){var fw=el("div","flow"),im=document.createElement("img");im.src="/files/"+r.img;im.alt=fill(r.title)+"流程圖";if(+r.imgw>0)im.style.minWidth=Math.min(2400,+r.imgw)+"px";fw.appendChild(im);it.appendChild(fw)}
+  if(r.img&&/^[\w-]+\.svg$/.test(r.img)){var fw=el("div","flow"),im=document.createElement("img");im.src="/files/"+r.img;im.alt=fill(r.title)+"流程圖";if(PREVIEW_IMGS.indexOf(r.img)>=0){
+      fw.className="flow pv";fw.tabIndex=0;fw.setAttribute("role","button");fw.setAttribute("aria-label","展開"+fill(r.title)+"全圖");
+      fw.appendChild(im);fw.appendChild(el("span","pvtip","點一下展開全圖"));
+      var open=function(){openImg(im.src,im.alt,+r.imgw)};
+      fw.addEventListener("click",open);fw.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open()}});
+    }else{if(+r.imgw>0)im.style.minWidth=Math.min(2400,+r.imgw)+"px";fw.appendChild(im)}
+    it.appendChild(fw)}
   if(r.file&&/^[\w-]+\.(docx|xlsx|pdf)$/.test(r.file)){
     var fb=el("div","filebox"),fn=r.fileName||r.file,a=el("a","btn","下載附件："+fn);
     a.href="/files/"+r.file+"?name="+encodeURIComponent(fn);fb.appendChild(a);it.appendChild(fb);
@@ -450,6 +476,8 @@ $("nform").addEventListener("submit",function(ev){
   var p;try{p=nSaveFn($("nText").value.trim())}catch(e){p=Promise.reject(e)}
   p.then(function(){$("ndlg").close()}).catch(function(e){$("nErr").textContent=e.message});
 });
+$("iClose").addEventListener("click",function(){$("idlg").close()});
+$("idlg").addEventListener("click",function(ev){if(ev.target===$("idlg"))$("idlg").close()});
 $("nCancel").addEventListener("click",function(){$("ndlg").close()});
 $("cancelBtn").addEventListener("click",function(){$("dlg").close()});
 $("addBtn").addEventListener("click",function(){openForm(null)});

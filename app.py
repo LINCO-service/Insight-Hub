@@ -20,7 +20,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 
 from store import make_store
 
-VERSION = "v1.2"
+VERSION = "v1.3"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
