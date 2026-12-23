@@ -429,3 +429,14 @@ def test_ai_connector(app):
     adm.post("/api/admin/users", json={"eid": "B002", "ai": False}, headers=H)
     assert rpc("ping", p=url2[url2.index("/mcp/"):])[0] == 401
     assert v.get("/api/ai").get_json() == {"allowed": False, "has": False, "createdAt": "", "lastUsed": ""}
+
+
+def test_ai_guide_entry(app):
+    v = login(app, "B002")
+    e = [x for x in v.get("/api/entries").get_json()["entries"] if x["id"] == "g04"][0]
+    assert e["cat"] == "guide" and [f["file"] for f in e["files"]] == ["ai-guide-chatgpt.pdf", "ai-guide-claude.pdf"]
+    for f in e["files"]:
+        r = v.get("/files/" + f["file"])
+        assert r.status_code == 200 and r.data[:4] == b"%PDF"
+        assert app.test_client().get("/files/" + f["file"]).status_code == 401      # 內部文件：要登入
+        assert app.test_client().get("/dl/" + f["file"]).status_code == 404

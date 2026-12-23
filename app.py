@@ -21,7 +21,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 from store import make_store
 from twdata import AREA_CODES, AREA_OF, OVERSEAS, TW
 
-VERSION = "v1.10"
+VERSION = "v1.11"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -76,6 +76,23 @@ DM_ENTRY = {
             "報價仍依牌價與主管核定，DM 上的報價欄填寫前請先確認。",
     "tags": ["DM", "型錄", "公司簡介", "產品型錄", "下載", "PDF", "東南亞", "EDM"],
     "files": [{"file": k, "name": v, "public": True} for k, v in PUBLIC_FILES.items()],
+}
+AI_ENTRY = {
+    "cat": "guide", "order": 4, "owner": "系統管理員", "confirmed": False,
+    "title": "用自己的 AI 連到智庫（ChatGPT／Claude 連線說明）",
+    "answer": "把智庫加進自己的 AI 之後，可以直接問 AI 公司介紹、服務項目、報價規則，AI 會先查智庫的條目再回答。下方有 ChatGPT 與 Claude 的圖文說明可以下載。\n\n"
+              "【怎麼開始】\n"
+              "1. 先請管理員在人員名單幫你勾選「AI 連線」。\n"
+              "2. 按智庫右上角的「AI 連線」，產生並複製自己的連線網址。\n"
+              "3. 照下方說明，把網址加到自己的 ChatGPT 或 Claude。\n\n"
+              "【使用時請記得】\n"
+              "・通行證：連線網址等於你的通行證，不要傳給別人，也不要貼到群組；懷疑外流就按「重新產生」。\n"
+              "・客戶訊息：AI 寫給客戶的訊息，送出前一定要自己看過一遍；內部備註不可以出現在給客戶的訊息裡。\n"
+              "・查不到：條目沒寫到的事請向主管確認，不要讓 AI 猜。",
+    "note": "AI 只能讀取條目，不能修改；讀不到個人備註與客戶的詳細資料。每次 AI 查詢都會留操作記錄。\n兩家 AI 的畫面會隨版本調整，說明圖是示意，按鈕名稱不同時請截圖問系統管理員。",
+    "tags": ["AI", "ChatGPT", "Claude", "連線", "連接器", "MCP", "說明", "海報"],
+    "files": [{"file": "ai-guide-chatgpt.pdf", "name": "百鮮智庫_ChatGPT連線說明.pdf"},
+              {"file": "ai-guide-claude.pdf", "name": "百鮮智庫_Claude連線說明.pdf"}],
 }
 CF_NOTE_OLD_TAIL = "線上填寫沒有蓋發票章；需要用印時，請改用下方的 Word 檔。"
 CF_NOTE_NEW_TAIL = "線上填寫沒有蓋發票章；需要用印時，在「客戶資料表」打開該筆資料按「列印」，請客戶蓋章後回傳。"
@@ -922,6 +939,9 @@ def create_app(test_config=None):
             dm["note"] = dm["note"].replace("按「複製客戶下載網址」可把網址貼到 LINE 或 Email 給客戶。", "點小圖後按「複製網址給客戶」，可把網址貼到 LINE 或 Email 給客戶。")
             store.put("entries", "d03", dm)
             print("migrated d03 note")
+        if not store.get("entries", "g04"):      # v1.11：AI 連線說明（兩張圖文海報）
+            store.put("entries", "g04", dict(AI_ENTRY, updatedAt=now_iso(), updatedBy="系統", createdAt=now_iso(), edits=[]))
+            print("migrated g04")
         c = store.get("entries", "d02")          # v1.5：客戶基本資料表多一個線上填寫的網址
         if c and not c.get("links"):
             c["links"] = [{"url": "/form/customer", "label": "線上填寫客戶基本資料表"}]

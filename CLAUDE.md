@@ -67,3 +67,4 @@
   - 驗證用「個人連線網址」`/mcp/<金鑰>`（三家都支援「不需登入」的自訂連接器，ChatGPT 不支援固定標頭金鑰；之後要更嚴謹可改 OAuth）。金鑰只存 sha256（`users.aiHash`），只在產生當下顯示一次；重新產生、取消勾選、停用人員都立即失效；每人每小時 300 次；每次工具呼叫寫操作記錄「AI 查詢」
   - 工具：`search`（多關鍵字依符合程度排序，找不到時用兩字一組比對）、`fetch`（預設不含內部備註；`include_internal=true` 才給，並加上不可寫進客戶訊息的標示）、`list_entries`、`check_customer`（只回名稱、統編、業務、日期、狀態）。`INSTRUCTIONS` 寫明規則。AI 拿不到個人備註、同仁建議、人員名單、操作記錄、客戶資料表其他欄位；搜尋也不比對內部備註
   - 已用官方 `mcp` Python 用戶端在本機連線驗證；三家 AI 的實際連線沒辦法從這裡測，要請 Angie 實測
+- v1.11（2026-12-23）新人須知新增條目 g04「用自己的 AI 連到智庫」，附兩張圖文海報 PDF（`files/ai-guide-chatgpt.pdf`、`ai-guide-claude.pdf`，要登入才能下載）。海報原稿是 claude.ai 設計畫布 https://claude.ai/artifact/M32SHgMsyxX1XNxqj7VEbJ ；畫布改了之後要重新輸出 PDF 放進 `files/`。示意圖是簡化圖，不是兩家產品的實際截圖
