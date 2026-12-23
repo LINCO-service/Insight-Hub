@@ -479,8 +479,13 @@ function renderItem(r){
         var im=document.createElement("img");im.src="/dl/thumb/"+f.file.replace(/\.pdf$/,".jpg");im.alt=fn+" 第一頁預覽";im.loading="lazy";
         c.appendChild(im);c.appendChild(el("span","",fn.replace(/\.pdf$/,"")));
         c.addEventListener("click",function(){openDm(f,fn)});fb.appendChild(c);
+      }else if(f.thumb&&/^[\w-]+\.(jpg|png)$/.test(f.thumb)){   /* 內部文件也用小圖預覽，點開再選開啟或下載 */
+        var c2=el("button","dmcard");c2.type="button";c2.title="點一下：開啟或下載";
+        var im2=document.createElement("img");im2.src="/files/"+f.thumb;im2.alt=fn+" 預覽";im2.loading="lazy";
+        c2.appendChild(im2);c2.appendChild(el("span","",fn.replace(/\.pdf$/,"")));
+        c2.addEventListener("click",function(){openDm(f,fn)});fb.appendChild(c2);
       }else{var a=el("a","btn","下載："+fn);a.href="/files/"+f.file+"?name="+encodeURIComponent(fn);fb.appendChild(a)}});
-    if(fl.some(function(f){return f.public}))fb.classList.add("dmgrid");
+    if(fl.some(function(f){return f.public||f.thumb}))fb.classList.add("dmgrid");
     it.appendChild(fb);
   }
   (r.links||[]).forEach(function(l){
@@ -601,6 +606,16 @@ $("adOff").addEventListener("click",function(){var d=$("adOff");
   if(!d.dataset.armed){d.dataset.armed="1";d.textContent="再按一次確定停用";return}
   api("DELETE","/api/ai/token").then(aiDraw).catch(function(e){$("adErr").textContent=e.message})});
 function openDm(f,fn){
+  if(!f.public){   /* 內部文件：要登入才看得到，沒有給客戶的網址 */
+    var q="?name="+encodeURIComponent(fn);
+    $("ddTitle").textContent=fn.replace(/\.pdf$/,"");$("ddImg").src="/files/"+f.thumb;$("ddImg").alt=fn+" 預覽";
+    $("ddUrl").textContent="內部文件：登入智庫才能開啟，請勿轉傳給客戶。";
+    var ft2=$("ddFoot");ft2.textContent="";
+    var op2=el("a","btn primary","開啟");op2.href="/files/"+f.file+q+"&view=1";op2.target="_blank";op2.rel="noopener";ft2.appendChild(op2);
+    var dl2=el("a","btn primary","下載 PDF");dl2.href="/files/"+f.file+q;ft2.appendChild(dl2);
+    ft2.appendChild(el("span","sp"));ft2.appendChild(btn("關閉","",function(){$("ddlg").close()}));
+    $("ddlg").showModal();return;
+  }
   var url=pubBase+"/dl/"+f.file;
   $("ddTitle").textContent=fn.replace(/\.pdf$/,"");
   $("ddImg").src="/dl/thumb/"+f.file.replace(/\.pdf$/,".jpg");$("ddImg").alt=fn+" 第一頁預覽";

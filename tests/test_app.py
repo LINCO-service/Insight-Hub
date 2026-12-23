@@ -440,3 +440,9 @@ def test_ai_guide_entry(app):
         assert r.status_code == 200 and r.data[:4] == b"%PDF"
         assert app.test_client().get("/files/" + f["file"]).status_code == 401      # 內部文件：要登入
         assert app.test_client().get("/dl/" + f["file"]).status_code == 404
+        th = v.get("/files/" + f["thumb"])
+        assert th.status_code == 200 and th.mimetype == "image/jpeg" and app.test_client().get("/files/" + f["thumb"]).status_code == 401
+        assert "inline" in v.get("/files/" + f["file"] + "?view=1").headers["Content-Disposition"]
+        assert "attachment" in v.get("/files/" + f["file"]).headers["Content-Disposition"]
+    old = app.store.get("entries", "g04")                     # 舊資料沒有 thumb：編輯條目後仍保留 files
+    assert all(f.get("thumb") for f in old["files"])

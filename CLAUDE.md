@@ -69,3 +69,4 @@
   - 已用官方 `mcp` Python 用戶端在本機連線驗證；三家 AI 的實際連線沒辦法從這裡測，要請 Angie 實測
 - v1.11（2026-12-23）新人須知新增條目 g04「用自己的 AI 連到智庫」，附兩張圖文海報 PDF（`files/ai-guide-chatgpt.pdf`、`ai-guide-claude.pdf`，要登入才能下載）。海報原稿是 claude.ai 設計畫布 https://claude.ai/artifact/M32SHgMsyxX1XNxqj7VEbJ ；畫布改了之後要重新輸出 PDF 放進 `files/`。示意圖是簡化圖，不是兩家產品的實際截圖
 - 2026-12-23 Angie 說「上線」：v1.11 成為正式版（上一個正式版 v1.7）。AI 連線三家的實際連線她尚未回報測試結果
+- v1.12（2026-12-23）內部附件也可用小圖預覽：`files[]` 多一個 `thumb`（`files/<檔名>-thumb.jpg`，登入才讀得到），點小圖開視窗選「開啟」（`/files/<檔>?view=1`，PDF 直接在瀏覽器開）或「下載 PDF」；沒有給客戶的網址。g04 兩張海報已套用（Angie：同 DM 的做法）

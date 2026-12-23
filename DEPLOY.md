@@ -1,7 +1,7 @@
 # 百鮮智庫（Insight-Hub）｜部署說明（固定放這裡，不用回對話找）
 
 - **正式版：v1.11**（2026/12/23 上線）— 正式網址：https://linco-insight-hub-6cjnstq6va-de.a.run.app
-- **測試版：v1.11**（與正式版相同）— 測試網址：https://test---linco-insight-hub-6cjnstq6va-de.a.run.app
+- **測試版：v1.12**（2026/12/23，AI 連線說明改小圖預覽，點開可開啟或下載）— 測試網址：https://test---linco-insight-hub-6cjnstq6va-de.a.run.app
 - 可以退回的舊版：v1.7（commit 4cdad69；退回後 AI 連線、客戶資料表 PDF 與名稱查詢會消失）
 
 **測試版和正式版的關係**

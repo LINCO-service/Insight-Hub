@@ -21,7 +21,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
 from store import make_store
 from twdata import AREA_CODES, AREA_OF, OVERSEAS, TW
 
-VERSION = "v1.11"
+VERSION = "v1.12"
 APP_NAME = "百鮮智庫"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES_DIR = os.path.join(HERE, "files")
@@ -91,8 +91,8 @@ AI_ENTRY = {
               "・查不到：條目沒寫到的事請向主管確認，不要讓 AI 猜。",
     "note": "AI 只能讀取條目，不能修改；讀不到個人備註與客戶的詳細資料。每次 AI 查詢都會留操作記錄。\n兩家 AI 的畫面會隨版本調整，說明圖是示意，按鈕名稱不同時請截圖問系統管理員。",
     "tags": ["AI", "ChatGPT", "Claude", "連線", "連接器", "MCP", "說明", "海報"],
-    "files": [{"file": "ai-guide-chatgpt.pdf", "name": "百鮮智庫_ChatGPT連線說明.pdf"},
-              {"file": "ai-guide-claude.pdf", "name": "百鮮智庫_Claude連線說明.pdf"}],
+    "files": [{"file": "ai-guide-chatgpt.pdf", "name": "百鮮智庫_ChatGPT連線說明.pdf", "thumb": "ai-guide-chatgpt-thumb.jpg"},
+              {"file": "ai-guide-claude.pdf", "name": "百鮮智庫_Claude連線說明.pdf", "thumb": "ai-guide-claude-thumb.jpg"}],
 }
 CF_NOTE_OLD_TAIL = "線上填寫沒有蓋發票章；需要用印時，請改用下方的 Word 檔。"
 CF_NOTE_NEW_TAIL = "線上填寫沒有蓋發票章；需要用印時，在「客戶資料表」打開該筆資料按「列印」，請客戶蓋章後回傳。"
@@ -797,8 +797,9 @@ def create_app(test_config=None):
         if name.endswith((".svg", ".png", ".jpg")):
             return send_from_directory(FILES_DIR, name, max_age=300)
         dl = re.sub(r'[\\/:*?"<>|\r\n]', "", request.args.get("name") or name)[:120] or name
-        log("下載附件", name, dl)
-        return send_from_directory(FILES_DIR, name, as_attachment=True, download_name=dl)
+        view = bool(request.args.get("view")) and name.endswith(".pdf")       # PDF 可以直接在瀏覽器開啟
+        log("開啟附件" if view else "下載附件", name, dl)
+        return send_from_directory(FILES_DIR, name, as_attachment=not view, download_name=dl)
 
     # ------------------------------------------------------------ API：人員管理（管理員）
     @app.get("/api/admin/users")
@@ -942,6 +943,13 @@ def create_app(test_config=None):
         if not store.get("entries", "g04"):      # v1.11：AI 連線說明（兩張圖文海報）
             store.put("entries", "g04", dict(AI_ENTRY, updatedAt=now_iso(), updatedBy="系統", createdAt=now_iso(), edits=[]))
             print("migrated g04")
+        g4 = store.get("entries", "g04")         # v1.12：AI 連線說明改小圖預覽（只補 thumb，不動其他內容）
+        if g4 and any(f.get("file", "").startswith("ai-guide-") and not f.get("thumb") for f in (g4.get("files") or [])):
+            for f in g4["files"]:
+                if f.get("file", "").startswith("ai-guide-") and not f.get("thumb"):
+                    f["thumb"] = f["file"][:-4] + "-thumb.jpg"
+            store.put("entries", "g04", g4)
+            print("migrated g04 thumbs")
         c = store.get("entries", "d02")          # v1.5：客戶基本資料表多一個線上填寫的網址
         if c and not c.get("links"):
             c["links"] = [{"url": "/form/customer", "label": "線上填寫客戶基本資料表"}]
